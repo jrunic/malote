@@ -14,6 +14,7 @@ import {
   registrarTransicao,
 } from '../../nucleo/escrita.js';
 import { nomeRepeteONumeroBrasileiro } from './nome-repete-numero-br.js';
+import { aplicarNomesDePerfil } from './nomes-de-perfil.js';
 import { registrarNome } from '../../nucleo/identidade.js';
 import { marcarMensagem } from '../../nucleo/marca-do-titular.js';
 import {
@@ -473,6 +474,19 @@ export function gravarMaterialLido(
     const rotulo = `${motivo} (conversa)`;
     relatorio.descartesDoLeitor[rotulo] = (relatorio.descartesDoLeitor[rotulo] ?? 0) + quantas;
   }
+
+  // Os nomes de perfil entram DEPOIS de roster, contrapartes e autores terem sido registrados: só se nomeia o
+  // Identificador que a importação (ou o Acervo) já conhece, e o instante é o do backup, não o de agora.
+  const perfil = aplicarNomesDePerfil(acervo, material.nomesDePerfil, {
+    instante: material.instanteDoMaterial,
+    comEfeito: true,
+  });
+  relatorio.nomesDePerfilGravados += perfil.criadas;
+  relatorio.nomesDePerfilRecusados += perfil.vazios + perfil.repetemONumero;
+  relatorio.nomesDePerfilCurtos += perfil.curtos;
+  relatorio.nomesDePerfilDeEnderecoDesconhecido += perfil.enderecosDesconhecidos;
+  relatorio.nomesDePerfilJaExistentes += perfil.jaExistiam;
+  if (perfil.candidatos > 0) relatorio.instanteDosNomesDePerfil = material.instanteDoMaterial;
 
   return relatorio;
 }

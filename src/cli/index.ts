@@ -2615,6 +2615,21 @@ function executarComAtor(
             `  ${r.nomesQueRepetemOEndereco} nome(s) recusado(s) por repetirem o proprio endereco`,
           );
         }
+        if (r.nomesDePerfilGravados > 0 || r.nomesDePerfilRecusados > 0 || r.nomesDePerfilDeEnderecoDesconhecido > 0) {
+          // So CONTAGENS: nome de perfil e dado pessoal e nunca vai a relatorio.
+          escrever(
+            `  ${r.nomesDePerfilGravados} nome(s) de perfil gravado(s), ${r.nomesDePerfilJaExistentes} ja existente(s), no instante ${r.instanteDosNomesDePerfil}`,
+          );
+          if (r.nomesDePerfilRecusados > 0) {
+            escrever(`  ${r.nomesDePerfilRecusados} nome(s) de perfil recusado(s): vazio ou repetindo o proprio numero`);
+          }
+          if (r.nomesDePerfilCurtos > 0) {
+            escrever(`  ${r.nomesDePerfilCurtos} nome(s) de perfil de um caractere (gravados, a agenda os vence)`);
+          }
+          if (r.nomesDePerfilDeEnderecoDesconhecido > 0) {
+            escrever(`  ${r.nomesDePerfilDeEnderecoDesconhecido} nome(s) de perfil de endereco que o Acervo nao conhece (ficam de fora)`);
+          }
+        }
         if (r.linhasRepetidasNoMaterial > 0) {
           escrever(
             `  ${r.linhasRepetidasNoMaterial} linha(s) repetida(s) NO MATERIAL — contam como ja existentes, e nao estavam no acervo`,

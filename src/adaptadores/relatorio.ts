@@ -36,6 +36,18 @@ export interface RelatorioDeImportacao {
    * diferenca entre 'ninguem tem nome' e 'o produto descartou' desaparecer.
    */
   nomesQueRepetemOEndereco: number;
+  /** Nomes de perfil (push name) gravados como Atribuição de Nome nesta passagem. */
+  nomesDePerfilGravados: number;
+  /** Nomes de perfil recusados e contados: vazio ou repetindo o próprio número. */
+  nomesDePerfilRecusados: number;
+  /** Nomes de perfil de um caractere ou só de marca invisível: gravados e contados. */
+  nomesDePerfilCurtos: number;
+  /** Nomes de perfil de endereço que o Acervo não conhece: ficam de fora. */
+  nomesDePerfilDeEnderecoDesconhecido: number;
+  /** Nomes de perfil que o Identificador já tinha: nada foi escrito. */
+  nomesDePerfilJaExistentes: number;
+  /** O instante (ISO) com que as Atribuições de perfil nasceram nesta passagem; vazio quando o Material não trouxe nome de perfil. */
+  instanteDosNomesDePerfil: string;
   /**
    * Marcas do Titular que NASCERAM nesta passagem — Mensagem favoritada.
    *
@@ -109,6 +121,12 @@ export function relatorioVazio(): RelatorioDeImportacao {
     descartesDoLeitor: {},
     linhasRepetidasNoMaterial: 0,
     nomesQueRepetemOEndereco: 0,
+    nomesDePerfilGravados: 0,
+    nomesDePerfilRecusados: 0,
+    nomesDePerfilCurtos: 0,
+    nomesDePerfilDeEnderecoDesconhecido: 0,
+    nomesDePerfilJaExistentes: 0,
+    instanteDosNomesDePerfil: '',
     favoritos: 0,
     anexosCriados: 0,
     contatosCompartilhadosCriados: 0,
