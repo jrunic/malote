@@ -19,6 +19,7 @@ export const BANDEIRAS: ReadonlySet<string> = new Set([
   'confirmo',
   'descartar-localizacao',
   'com-efeito',
+  'copia-feita',
   'mesma-conta',
   'reprocessar',
   'exposto',

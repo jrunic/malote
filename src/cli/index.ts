@@ -145,6 +145,7 @@ import {
 import { CONTA_PADRAO } from '../adaptadores/whatsapp/material.js';
 import { comDescarteDeNome, pareceValorSentinela } from '../adaptadores/whatsapp/nome-sentinela-de-contato.js';
 import { nomeRepeteONumeroBrasileiro } from '../adaptadores/whatsapp/nome-repete-numero-br.js';
+import { preencherNomesDePerfil } from '../adaptadores/whatsapp/preencher-nomes-de-perfil.js';
 import { importarCatalogo } from '../adaptadores/contatos/importar.js';
 import { FONTES_VARRIVEIS, varrer } from './varredura.js';
 import { definirCatalogoPreferido } from '../registro/precedencia-de-nome.js';
@@ -424,6 +425,7 @@ Titular (nao exige chave enquanto nao houver rede):
   malote midia extrair-duracao --inquilino <id> [--json]        (extrai duração do Conteúdo Bruto já gravado)
   malote contato-compartilhado extrair --inquilino <id> [--com-efeito --confirmo] [--json]  (preenche os contatos enviados em Mensagens já gravadas; ensaio por padrão)
   malote legenda extrair --inquilino <id> [--limite <n>] [--tamanho-do-lote <n>] [--com-efeito --confirmo] [--json]  (grava como texto da Mensagem a legenda de foto, video e documento ja gravados; ensaio por padrao)
+  malote identidade preencher-push-name --inquilino <id> --material <caminho> --configuracao <apelido> [--conta pessoal|business] [--instante-do-material <data>, obrigatorio com efeito] [--com-efeito --confirmo --copia-feita] [--json]  (grava o nome que a pessoa escolheu para si, lido do backup do iPhone, nos Identificadores que o Acervo ja conhece; ensaio por padrao; Operacao irreversivel, com copia do Acervo antes)
   malote citacao extrair --inquilino <id> [--desde <data>] [--ate <data>] [--limite <n>] [--com-efeito --confirmo] [--json]  (preenche a Citação das Mensagens já gravadas que respondem a outra; ensaio por padrão)
   malote servir     --porta <n> [--endereco <ip>] [--exposto] [--trabalhadores <n>] [--prazo <segundos>]
                                         (leituras em workers, 4 por padrao, com prazo de 25 s; passou do prazo: 504;
@@ -2093,6 +2095,96 @@ function executarComAtor(
           if (r.ilegiveis > 0) escrever(`  ${r.ilegiveis} com Conteudo Bruto ilegivel (seguem candidatas).`);
           escrever(`  ${r.semContexto} Mensagem(ns) de WhatsApp sem o contexto de citacao (importacao de backup, ou que nao citam): ignoradas.`);
           if (!comEfeito) escrever('Nada foi escrito. Repita com --com-efeito --confirmo.');
+        }
+        return 0;
+      } finally {
+        acervo.fechar();
+      }
+    }
+
+    if (grupo === 'identidade' && sub === 'preencher-push-name') {
+      const inquilino = opcao(argumentos, 'inquilino');
+      const material = opcao(argumentos, 'material');
+      const apelido = opcao(argumentos, 'configuracao');
+      if (inquilino === undefined) throw new Error('Informe --inquilino <id>.');
+      if (material === undefined) throw new Error('Informe --material <caminho do backup>.');
+      if (apelido === undefined) {
+        throw new Error('Informe --configuracao <apelido>: o preenchimento nao adivinha a conta de que o Material e.');
+      }
+      const comEfeito = temBandeira(argumentos, 'com-efeito');
+      if (comEfeito && !temBandeira(argumentos, 'confirmo')) {
+        throw new Error('Repita o comando com --confirmo para executar.');
+      }
+      const instante = opcao(argumentos, 'instante-do-material');
+      if (comEfeito && instante === undefined) {
+        throw new Error(
+          'Com efeito exige --instante-do-material <data do backup>: a data de modificacao do arquivo nao e a do backup quando o ' +
+            'Material foi extraido de um pacote, e o nome do backup venceria o que o ouvinte viu depois dele.',
+        );
+      }
+      if (comEfeito && !temBandeira(argumentos, 'copia-feita')) {
+        throw new Error(
+          'Com efeito exige --copia-feita: o preenchimento e irreversivel (nome nao se apaga) e a volta e restaurar a copia ' +
+            'consistente do Acervo feita antes (VACUUM INTO, com a base aberta somente para leitura).',
+        );
+      }
+      if (instante !== undefined && Number.isNaN(Date.parse(instante))) {
+        throw new Error('--instante-do-material precisa ser uma data ISO, como 2026-09-05T10:00:00Z.');
+      }
+      const cfg = listarConfiguracoes(registro, inquilino).find((c) => c.fonte === 'whatsapp' && c.apelido === apelido);
+      if (cfg === undefined) throw new Error(`Configuracao whatsapp/${apelido} nao existe neste Inquilino.`);
+      const conta = opcao(argumentos, 'conta') ?? cfg.conta ?? CONTA_PADRAO;
+      const acervo = acervoDoInquilino(registro, ambiente.dados, inquilino);
+      try {
+        let r;
+        try {
+          r = preencherNomesDePerfil(acervo, material, {
+            conta,
+            comEfeito,
+            precedencia: comDescarteDeNome(lerPrecedenciasDeNome(registro, inquilino)),
+            ...(instante === undefined ? {} : { instante: new Date(instante).toISOString() }),
+          });
+        } catch (erro) {
+          if (ehBancoOcupado(erro)) {
+            escrever('O Acervo esta ocupado (o ouvinte escrevendo): nada foi escrito. Repita o comando.');
+            return 1;
+          }
+          throw erro;
+        }
+        if (temBandeira(argumentos, 'json')) {
+          escrever(JSON.stringify(r, null, 2));
+          return 0;
+        }
+        const vistos = r.conhecidos + r.enderecosDesconhecidos;
+        const proporcao = vistos === 0 ? 0 : Math.round((r.conhecidos / vistos) * 100);
+        // So CONTAGENS: nome de perfil e dado pessoal e nunca vai a relatorio, log nem mensagem de erro.
+        escrever(
+          comEfeito
+            ? `Gravado: ${r.criadas} nome(s) de perfil (de ${r.candidatos} no Material).`
+            : `Ensaio: ${r.criadas} nome(s) a criar (de ${r.candidatos} no Material), no instante ${r.instante}.`,
+        );
+        escrever(`  Configuracao alvo: whatsapp/${apelido}  conta: ${conta}  Inquilino: ${inquilino}`);
+        escrever(`  Enderecos do Material que o Acervo ja conhece: ${r.conhecidos} de ${vistos} (${proporcao}%).`);
+        escrever(
+          `  ${r.semNomeAntes} Identificador(es) sem nome PROPRIO no endereco passam a ter (a Pessoa ligada pode ja ter nome); ${r.mudamDeNome} mudam o nome mostrado.`,
+        );
+        escrever(`  ${r.jaExistiam} ja existiam; ${r.enderecosDesconhecidos} de endereco desconhecido (ficam de fora).`);
+        if (r.vazios + r.repetemONumero > 0) {
+          escrever(`  ${r.vazios + r.repetemONumero} recusado(s): vazio ou repetindo o proprio numero.`);
+        }
+        if (r.curtos > 0) escrever(`  ${r.curtos} de um caractere ou so marca invisivel (gravados; a agenda os vence).`);
+        if (r.operacaoId !== null) {
+          escrever(`Operacao ${r.operacaoId} (irreversivel). A volta e restaurar a copia do Acervo feita antes.`);
+        }
+        if (!comEfeito) {
+          escrever('Nada foi escrito. Confira a proporcao: um Material de OUTRA conta aparece com proporcao baixa.');
+          escrever('Antes de gravar, tire a copia consistente do Acervo (base aberta SOMENTE para leitura, a partir da pasta do produto):');
+          escrever(
+            "  node -e \"const D=require('better-sqlite3');new D(process.argv[1],{readonly:true}).prepare('VACUUM INTO ?').run(process.argv[2])\" <acervo.db> <copia.db>",
+          );
+          escrever(
+            'Confira integrity_check na copia e repita com --com-efeito --confirmo --copia-feita --instante-do-material <data do backup>.',
+          );
         }
         return 0;
       } finally {
