@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -111,6 +111,13 @@ export interface ContaFalsa {
   conversas: ConversaFalsa[];
   mensagens: MensagemFalsa[];
   membros?: MembroFalso[];
+  /**
+   * ZWAPROFILEPUSHNAME: o nome que a pessoa escolheu para si. OMITIDO = backup antigo, sem a tabela (a leitura tem de
+   * tolerar). `[]` = tabela presente e vazia. `nome: null` grava NULL, e '' grava vazio: a Fonte usa as duas formas.
+   */
+  nomesDePerfil?: Array<{ endereco: string; nome: string | null }>;
+  /** Instante (ISO) que o arquivo do ChatStorage ganha como data de modificação: o "instante do backup". */
+  instanteDoBackup?: string;
 }
 
 export interface BackupFalso {
@@ -129,6 +136,13 @@ export function backupFalso(conteudo: {
   conversas: ConversaFalsa[];
   mensagens: MensagemFalsa[];
   membros?: MembroFalso[];
+  /**
+   * ZWAPROFILEPUSHNAME: o nome que a pessoa escolheu para si. OMITIDO = backup antigo, sem a tabela (a leitura tem de
+   * tolerar). `[]` = tabela presente e vazia. `nome: null` grava NULL, e '' grava vazio: a Fonte usa as duas formas.
+   */
+  nomesDePerfil?: Array<{ endereco: string; nome: string | null }>;
+  /** Instante (ISO) que o arquivo do ChatStorage ganha como data de modificação: o "instante do backup". */
+  instanteDoBackup?: string;
   dominio?: string;
   /** Contas adicionais no MESMO backup, cada uma no seu dominio. */
   contas?: ContaFalsa[];
@@ -151,7 +165,13 @@ export function backupFalso(conteudo: {
   function gravarConta(
     idDoArquivo: string,
     dominio: string,
-    dados: { conversas: ConversaFalsa[]; mensagens: MensagemFalsa[]; membros?: MembroFalso[] },
+    dados: {
+      conversas: ConversaFalsa[];
+      mensagens: MensagemFalsa[];
+      membros?: MembroFalso[];
+      nomesDePerfil?: Array<{ endereco: string; nome: string | null }>;
+      instanteDoBackup?: string;
+    },
   ): void {
     indexar.run(idDoArquivo, dominio, 'ChatStorage.sqlite');
 
@@ -221,6 +241,14 @@ export function backupFalso(conteudo: {
         m.nomeCompleto ?? null,
       );
 
+    if (dados.nomesDePerfil !== undefined) {
+      chat.exec(
+        'CREATE TABLE ZWAPROFILEPUSHNAME (Z_PK INTEGER PRIMARY KEY, Z_ENT INTEGER, Z_OPT INTEGER, ZJID TEXT, ZPUSHNAME TEXT);',
+      );
+      const porPerfil = chat.prepare('INSERT INTO ZWAPROFILEPUSHNAME (ZJID, ZPUSHNAME) VALUES (?, ?)');
+      for (const p of dados.nomesDePerfil) porPerfil.run(p.endereco, p.nome);
+    }
+
     const porMidia = chat.prepare(
       `INSERT INTO ZWAMEDIAITEM
          (Z_PK, ZMEDIALOCALPATH, ZFILESIZE, ZLATITUDE, ZMOVIEDURATION, ZVCARDSTRING, ZVCARDNAME, ZTITLE)
@@ -275,6 +303,10 @@ export function backupFalso(conteudo: {
       );
     }
     chat.close();
+    if (dados.instanteDoBackup !== undefined) {
+      const quando = new Date(dados.instanteDoBackup);
+      utimesSync(join(pasta, idDoArquivo), quando, quando);
+    }
   }
 
   gravarConta(

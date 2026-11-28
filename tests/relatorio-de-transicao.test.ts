@@ -15,6 +15,8 @@ function material(m: Partial<Material>): Material {
     correspondencias: [],
     descartes: { mensagens: {}, eventos: {}, conversas: {} },
     linhasRepetidasNoMaterial: 0,
+    nomesDePerfil: [],
+    instanteDoMaterial: '2026-01-01T00:00:00.000Z',
     fechar: () => {},
     ...m,
   };

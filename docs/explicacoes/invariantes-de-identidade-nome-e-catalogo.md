@@ -240,6 +240,20 @@ Regras e decisões do repo **com o motivo e a medição que as sustentam**, movi
 - **`registrarNome` devolve `changes > 0` como "nome novo", e por isso o reavistamento é UPDATE separado.** Convertê-lo em upsert faria `nomesCriados` contar reavistamento como criação, e o relatório mentiria sem nada acusar. Upsert sobre índice **parcial** ainda exigiria repetir o `WHERE` no alvo do conflito, e são quatro índices.
 - **A identidade do Cartão deriva de telefones E e-mails, e mudá-la de novo é caro.** Com e-mail no conjunto, 1.839 dos 6.693 cartões reais mudam de identidade; alterar a regra depois de um import produz ausência e renascimento em massa.
 
+- **O nome de perfil que vem de backup nasce com o instante do Material, nunca com o de agora.** O histórico de nomes decide
+  entre autoridades iguais pelo instante de criação; gravado com o instante de agora, o nome do backup venceria o push name
+  que o ouvinte viu depois dele (medido em 27/11/2026: 101 endereços têm nome diferente entre dois backups). Só se nomeia
+  Identificador que já existe, e a gravação só cria Atribuição: a que já existe não tem autoridade subida nem último
+  avistamento reavançado. O instante do Material é a data de modificação do arquivo do ChatStorage, e só vale se a cópia a
+  preservou: Material extraído de pacote chega com a data da extração, e quem grava o estoque passa `--instante-do-material`.
+  A importação em modo de reprocessamento (`--reprocessar`, e a varredura da Pasta de Entrada) também grava os nomes de
+  perfil, direto, sem ensaio nem cópia: o caminho controlado do estoque é o comando de preenchimento.
+- **O preenchimento do estoque de nomes de perfil é a única Operação que cria nome em lote, e é irreversível por desenho.**
+  Nome não se apaga (o `desfazer` de Atribuição de Nome é recusado), então o comando com efeito exige `--copia-feita`, e a
+  volta é restaurar a cópia consistente do Acervo, que perde o que o ouvinte gravou depois dela. Exige também
+  `--instante-do-material`: o backup não declara o dono da conta nem a data de forma legível, e a proporção de endereços
+  reconhecidos que o ensaio imprime é a conferência de que o Material é da conta certa.
+
 ## Limitações e decisões conhecidas
 
 - **Duas capacidades rendem zero enquanto houver uma base de catálogo só.** O produtor de

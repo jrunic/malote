@@ -229,6 +229,12 @@ export interface DescartesDoMaterial {
   conversas: Record<string, number>;
 }
 
+/** O nome que a pessoa escolheu para si, como o backup o guarda: o valor cru, sem aparar nem classificar. */
+export interface NomeDePerfilDoMaterial {
+  endereco: string;
+  nome: string;
+}
+
 export interface Material {
   conversas: ConversaDoMaterial[];
   /**
@@ -279,6 +285,20 @@ export interface Material {
    */
   correspondencias: CorrespondenciaDoMaterial[];
   /**
+   * Os nomes de perfil (push name) que o backup guarda por endereço. Vazio quando o backup é antigo e não tem a tabela:
+   * é diferente de "ninguém tem nome". O valor sai cru — quem classifica (vazio, repete o número, um caractere) é a
+   * importação, para que o relatório conte o que recusou.
+   */
+  nomesDePerfil: NomeDePerfilDoMaterial[];
+  /**
+   * O instante do backup, ISO: a data de modificação do arquivo do ChatStorage. É o instante com que a Atribuição de Nome
+   * de perfil nasce, e é isso que impede o nome do backup de vencer o que o ouvinte viu depois dele (o histórico de nomes
+   * desempata por instante de criação). Cópia que não preserva a data de modificação muda este valor (medido em 28/11/2026:
+   * os bancos recompostos dos backups de campo têm a data da extração, não a do backup, e o de abril ficaria MAIS NOVO que o
+   * de setembro). A importação imprime o instante que usou; o comando de estoque exige `--instante-do-material` quando grava.
+   */
+  instanteDoMaterial: string;
+  /**
    * Solta o ChatStorage. Obrigatorio: o iterador de `mensagens` le do arquivo
    * enquanto corre, entao o handle sobrevive ao retorno de `lerMaterial`.
    */
@@ -324,7 +344,8 @@ export function lerMaterial(
   raizDoBackup: string,
   dominio: string = dominioDaConta(CONTA_PADRAO),
 ): Material {
-  const db = new Database(acharChatStorage(raizDoBackup, dominio), { readonly: true });
+  const arquivoDoChatStorage = acharChatStorage(raizDoBackup, dominio);
+  const db = new Database(arquivoDoChatStorage, { readonly: true });
   try {
     const conversasBrutas = db
       .prepare(
@@ -426,6 +447,19 @@ export function lerMaterial(
       });
       rosterPorConversa.set(m.ZCHATSESSION, atual);
     }
+
+    // O push name: a tabela existe no backup de iPhone recente e pode faltar no antigo. Tolerar a ausência é contrato
+    // (critério 7 da spec): backup sem a tabela importa como sempre importou.
+    const temNomesDePerfil =
+      db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'ZWAPROFILEPUSHNAME'").get() !== undefined;
+    const nomesDePerfil: NomeDePerfilDoMaterial[] = temNomesDePerfil
+      ? (
+          db
+            .prepare('SELECT ZJID, ZPUSHNAME FROM ZWAPROFILEPUSHNAME WHERE ZJID IS NOT NULL ORDER BY Z_PK')
+            .all() as Array<{ ZJID: string; ZPUSHNAME: string | null }>
+        ).map((l) => ({ endereco: l.ZJID, nome: l.ZPUSHNAME ?? '' }))
+      : [];
+    const instanteDoMaterial = statSync(arquivoDoChatStorage).mtime.toISOString();
 
     // ZSESSIONTYPE=3 e o feed de Status/Stories, NUNCA um grupo — a #1069.
     // `!= 0` sozinho confundia isso com grupo (1), lista de transmissao (2) e
@@ -621,6 +655,8 @@ export function lerMaterial(
       descartes,
       linhasRepetidasNoMaterial: repetidas,
       correspondencias,
+      nomesDePerfil,
+      instanteDoMaterial,
       fechar: () => db.close(),
     };
   } catch (erro) {

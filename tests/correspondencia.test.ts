@@ -109,6 +109,8 @@ test('a importacao aprende o par que o material declara, e nao duplica a pessoa'
         mensagens: [],
         descartes: { mensagens: {}, eventos: {}, conversas: {} },
     linhasRepetidasNoMaterial: 0,
+    nomesDePerfil: [],
+    instanteDoMaterial: '2026-01-01T00:00:00.000Z',
         fechar: () => {},
         eventos: [],
         correspondencias: [{ alternativo: ALTERNATIVA, canonico: TELEFONE }],

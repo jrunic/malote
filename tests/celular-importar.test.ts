@@ -62,6 +62,8 @@ function material(parcial: {
     mensagens: parcial.mensagens ?? [],
     descartes: { mensagens: {}, eventos: {}, conversas: {} },
     linhasRepetidasNoMaterial: 0,
+    nomesDePerfil: [],
+    instanteDoMaterial: '2026-01-01T00:00:00.000Z',
     fechar: () => {},
     eventos: parcial.eventos ?? [],
     correspondencias: parcial.correspondencias ?? [],

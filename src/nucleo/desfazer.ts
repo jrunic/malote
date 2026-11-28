@@ -58,6 +58,8 @@ const NAO_SE_DESFAZ: Record<string, string> = {
     'o produto nunca remove Pessoa — e ela que guarda o historico de nomes e o registro do que foi desfeito.',
   'registrar-nome':
     'nome nao se apaga; a Atribuicao de Nome e acrescimo, e o nome corrente sai da precedencia.',
+  'preencher-nomes-de-perfil':
+    'nome nao se apaga: o preenchimento so se volta restaurando a copia consistente do Acervo feita antes de rodar.',
   'descartar-anexo':
     'o arquivo saiu do disco e nada o traz de volta. O Descritor continua no Acervo.',
   'importar-material':
