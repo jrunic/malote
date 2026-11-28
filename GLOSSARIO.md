@@ -179,7 +179,9 @@ O endereço de uma Pessoa numa Fonte — número, apelido de perfil, e-mail, có
 **Atribuição de Nome**:
 Um nome vindo de uma origem, com data e Autoridade, pendurado num Identificador ou numa Pessoa.
 Nome que apenas repete o próprio endereço não é Atribuição de Nome — a plataforma que preenche
-o campo com o número de telefone não nomeou ninguém.
+o campo com o número de telefone não nomeou ninguém. O nome de perfil que o backup do iPhone traz (o que a pessoa
+escolheu para si) entra como Atribuição de Autoridade `terceiro`, com o instante do backup, só no Identificador que
+o Acervo já conhece.
 *Evitar*: apelido, label, display name, alias.
 
 **Autoridade da Atribuição**:

@@ -23,6 +23,17 @@ commit `7a96bc4` (`chore: v0.31.0`), publicado pelo merge `795f4a8` (PR #25). O 
 público começa no commit "Initial public release": as entradas anteriores são o registro fiel
 do que foi publicado antes da abertura, e as tags delas pertencem ao repositório privado de origem.
 
+## [Não lançado]
+
+### Adicionado
+
+- A importação do backup do iPhone lê o nome que a pessoa escolheu para si (o *push name*) e o grava como Atribuição de
+  Nome de autoridade `terceiro` no Identificador que o Acervo já conhece, com o instante do backup, sem criar Pessoa,
+  Identificador, Conversa nem par. Nome vazio e nome que repete o próprio número são recusados e contados; nome de um
+  caractere é gravado e contado; o relatório traz o instante usado. Backup sem a tabela importa como antes. A
+  importação em modo de reprocessamento (`--reprocessar` e a varredura da Pasta de Entrada) também grava esses nomes,
+  direto, sem ensaio nem cópia.
+
 ## [0.54.0] — 2026-11-19
 
 Sem mudança na forma do Registro (v9) nem do Acervo (v33), e sem dependência nova.
