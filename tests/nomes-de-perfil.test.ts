@@ -317,3 +317,20 @@ test('segunda execução cria zero, não muda o nome mostrado nem o último avis
     assert.equal(nomeDoIdentificador(acervo, id, PRECEDENCIA), nomeAntes);
   });
 });
+
+test('conhecidos conta os nomes cujo endereço o Acervo resolve; a proporção sai de conhecidos e desconhecidos', () => {
+  comIdentificadores(['5565900000021@s.whatsapp.net'], (acervo) => {
+    const c = aplicarNomesDePerfil(
+      acervo,
+      [
+        { endereco: '5565900000021@s.whatsapp.net', nome: 'Pessoa K' },
+        { endereco: '5565900000022@s.whatsapp.net', nome: 'Pessoa L' },
+        { endereco: '5565900000023@s.whatsapp.net', nome: 'Pessoa M' },
+        { endereco: '5565900000024@s.whatsapp.net', nome: 'Pessoa N' },
+      ],
+      { instante: INSTANTE, comEfeito: false },
+    );
+    assert.equal(c.conhecidos, 1);
+    assert.equal(c.enderecosDesconhecidos, 3);
+  });
+});

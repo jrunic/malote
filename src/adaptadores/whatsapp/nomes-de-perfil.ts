@@ -25,6 +25,8 @@ export interface ContagemDeNomesDePerfil {
   repetemONumero: number;
   /** O endereço não é de pessoa, ou o Acervo não o conhece nem por par: fica de fora e é contado. */
   enderecosDesconhecidos: number;
+  /** Nomes cujo endereço o Acervo resolveu para um Identificador existente. Base da proporção reconhecida (critério 10). */
+  conhecidos: number;
   /** Um caractere ou só marca invisível: GRAVADO (a agenda o vence) e contado para o Titular ver a quantidade. */
   curtos: number;
   /** O Identificador já tem esta Atribuição (a gêmea): nada é escrito. */
@@ -51,6 +53,7 @@ function contagemVazia(): ContagemDeNomesDePerfil {
     vazios: 0,
     repetemONumero: 0,
     enderecosDesconhecidos: 0,
+    conhecidos: 0,
     curtos: 0,
     jaExistiam: 0,
     criadas: 0,
@@ -115,6 +118,7 @@ export function aplicarNomesDePerfil(
       c.enderecosDesconhecidos += 1;
       continue;
     }
+    c.conhecidos += 1;
     // A mesma regra de marca invisível do núcleo (escapes, sem caractere literal na fonte).
     if ([...chaveDeNome(nome).trim()].length <= 1) c.curtos += 1;
 
