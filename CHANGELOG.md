@@ -23,7 +23,9 @@ commit `7a96bc4` (`chore: v0.31.0`), publicado pelo merge `795f4a8` (PR #25). O 
 público começa no commit "Initial public release": as entradas anteriores são o registro fiel
 do que foi publicado antes da abertura, e as tags delas pertencem ao repositório privado de origem.
 
-## [Não lançado]
+## [0.55.0] — 2026-11-28
+
+Sem mudança na forma do Registro (v9) nem do Acervo (v33), e sem dependência nova.
 
 ### Adicionado
 
