@@ -6,7 +6,8 @@ import type { Acervo } from '../src/nucleo/acervo.js';
 import { cenario } from './ajuda/acervo.js';
 import { aplicarNomesDePerfil } from '../src/adaptadores/whatsapp/nomes-de-perfil.js';
 import { registrarIdentificadorDeWhatsapp } from '../src/adaptadores/whatsapp/endereco-de-whatsapp.js';
-import { registrarNome, nomesDoIdentificador } from '../src/nucleo/identidade.js';
+import { registrarNome, nomesDoIdentificador, nomeDoIdentificador } from '../src/nucleo/identidade.js';
+import { identificarPorValor } from '../src/nucleo/identificar.js';
 import { aprenderCorrespondencia } from '../src/nucleo/correspondencia.js';
 
 const UMA_MENSAGEM = {
@@ -235,5 +236,84 @@ test('ensaio: gêmea já existente é contada como já existente, não como a cr
     assert.equal(c.jaExistiam, 1);
     assert.equal(c.criadas, 0);
     assert.equal(nomesDoIdentificador(acervo, id).length, 1);
+  });
+});
+
+const CONTAGENS_QUE_NAO_PODEM_CRESCER = ['pessoas', 'identificadores', 'conversas', 'participacoes', 'correspondencias_de_endereco'];
+function contagens(acervo: Acervo): Record<string, number> {
+  const saida: Record<string, number> = {};
+  for (const t of CONTAGENS_QUE_NAO_PODEM_CRESCER) {
+    saida[t] = (acervo.db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n;
+  }
+  return saida;
+}
+
+test('grava com o instante do Material, autoridade terceiro, e não cria Pessoa, Identificador, Conversa, Participação nem par', () => {
+  comIdentificadores(['5565900000011@s.whatsapp.net'], (acervo) => {
+    const antes = contagens(acervo);
+    const c = aplicarNomesDePerfil(acervo, [{ endereco: '5565900000011@s.whatsapp.net', nome: 'Pessoa H' }], {
+      instante: INSTANTE,
+      comEfeito: true,
+      precedencia: PRECEDENCIA,
+    });
+    assert.equal(c.criadas, 1);
+    const linha = acervo.db
+      .prepare('SELECT nome, autoridade, atribuido_em, origem FROM atribuicoes_de_nome')
+      .get() as { nome: string; autoridade: string; atribuido_em: string; origem: string };
+    assert.deepEqual(linha, { nome: 'Pessoa H', autoridade: 'terceiro', atribuido_em: INSTANTE, origem: 'whatsapp' });
+    assert.deepEqual(contagens(acervo), antes);
+  });
+});
+
+test('o nome que o ouvinte viu DEPOIS do backup continua sendo o mostrado', () => {
+  comIdentificadores(['5565900000012@s.whatsapp.net'], (acervo) => {
+    const id = (acervo.db.prepare('SELECT id FROM identificadores').get() as { id: string }).id;
+    // O ouvinte gravou "Pessoa Nova" em 10/11/2026, depois do backup de 27/04/2026.
+    registrarNome(acervo, {
+      identificadorId: id,
+      origem: 'whatsapp',
+      nome: 'Pessoa Nova',
+      autoridade: 'terceiro',
+      atribuidoEm: '2026-11-10T12:00:00.000Z',
+    });
+    aplicarNomesDePerfil(acervo, [{ endereco: '5565900000012@s.whatsapp.net', nome: 'Pessoa Velha' }], {
+      instante: INSTANTE,
+      comEfeito: true,
+      precedencia: PRECEDENCIA,
+    });
+    assert.equal(nomeDoIdentificador(acervo, id, PRECEDENCIA), 'Pessoa Nova');
+    // O critério 2 pede a MESMA conclusão pela leitura que o Titular usa: `identificar`.
+    const lido = identificarPorValor(acervo, { valor: '5565900000012@s.whatsapp.net' }, PRECEDENCIA);
+    assert.equal(lido.identificadores[0]?.nome, 'Pessoa Nova');
+  });
+});
+
+test('o nome de agenda (titular) vence o de perfil, que fica gravado', () => {
+  comIdentificadores(['5565900000013@s.whatsapp.net'], (acervo) => {
+    const id = (acervo.db.prepare('SELECT id FROM identificadores').get() as { id: string }).id;
+    registrarNome(acervo, { identificadorId: id, origem: 'whatsapp', nome: 'Agenda A', autoridade: 'titular' });
+    aplicarNomesDePerfil(acervo, [{ endereco: '5565900000013@s.whatsapp.net', nome: 'Perfil A' }], {
+      instante: INSTANTE,
+      comEfeito: true,
+      precedencia: PRECEDENCIA,
+    });
+    assert.equal(nomeDoIdentificador(acervo, id, PRECEDENCIA), 'Agenda A');
+    assert.equal(nomesDoIdentificador(acervo, id).length, 2);
+  });
+});
+
+test('segunda execução cria zero, não muda o nome mostrado nem o último avistamento', () => {
+  comIdentificadores(['5565900000014@s.whatsapp.net'], (acervo) => {
+    const id = (acervo.db.prepare('SELECT id FROM identificadores').get() as { id: string }).id;
+    const nomes = [{ endereco: '5565900000014@s.whatsapp.net', nome: 'Pessoa R' }];
+    const opcoes = { instante: INSTANTE, comEfeito: true, precedencia: PRECEDENCIA };
+    aplicarNomesDePerfil(acervo, nomes, opcoes);
+    const antes = acervo.db.prepare('SELECT * FROM atribuicoes_de_nome').all();
+    const nomeAntes = nomeDoIdentificador(acervo, id, PRECEDENCIA);
+    const c = aplicarNomesDePerfil(acervo, nomes, { ...opcoes, instante: '2026-11-28T00:00:00.000Z' });
+    assert.equal(c.criadas, 0);
+    assert.equal(c.jaExistiam, 1);
+    assert.deepEqual(acervo.db.prepare('SELECT * FROM atribuicoes_de_nome').all(), antes, 'nenhuma linha mudou');
+    assert.equal(nomeDoIdentificador(acervo, id, PRECEDENCIA), nomeAntes);
   });
 });
