@@ -248,6 +248,11 @@ Regras e decisões do repo **com o motivo e a medição que as sustentam**, movi
   preservou: Material extraído de pacote chega com a data da extração, e quem grava o estoque passa `--instante-do-material`.
   A importação em modo de reprocessamento (`--reprocessar`, e a varredura da Pasta de Entrada) também grava os nomes de
   perfil, direto, sem ensaio nem cópia: o caminho controlado do estoque é o comando de preenchimento.
+- **O preenchimento do estoque de nomes de perfil é a única Operação que cria nome em lote, e é irreversível por desenho.**
+  Nome não se apaga (o `desfazer` de Atribuição de Nome é recusado), então o comando com efeito exige `--copia-feita`, e a
+  volta é restaurar a cópia consistente do Acervo, que perde o que o ouvinte gravou depois dela. Exige também
+  `--instante-do-material`: o backup não declara o dono da conta nem a data de forma legível, e a proporção de endereços
+  reconhecidos que o ensaio imprime é a conferência de que o Material é da conta certa.
 
 ## Limitações e decisões conhecidas
 

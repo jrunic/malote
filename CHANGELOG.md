@@ -33,6 +33,10 @@ do que foi publicado antes da abertura, e as tags delas pertencem ao repositóri
   caractere é gravado e contado; o relatório traz o instante usado. Backup sem a tabela importa como antes. A
   importação em modo de reprocessamento (`--reprocessar` e a varredura da Pasta de Entrada) também grava esses nomes,
   direto, sem ensaio nem cópia.
+- `malote identidade preencher-push-name`: grava, a partir de um Material já importado, os nomes de perfil que a
+  importação não pôde gravar. Ensaio por padrão (contagens e a proporção de endereços do Material que o Acervo conhece, sem
+  nome nem endereço no relatório). Com efeito exige `--confirmo`, `--copia-feita` e `--instante-do-material` (a data do
+  backup). É Operação **irreversível**: nome não se apaga, e a volta é restaurar a cópia consistente do Acervo feita antes.
 
 ## [0.54.0] — 2026-11-19
 
