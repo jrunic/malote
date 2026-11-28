@@ -2,6 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { backupFalso, paraCoreData } from './ajuda/material-falso.js';
 import { lerMaterial } from '../src/adaptadores/whatsapp/material.js';
+import type { Acervo } from '../src/nucleo/acervo.js';
+import { cenario } from './ajuda/acervo.js';
+import { aplicarNomesDePerfil } from '../src/adaptadores/whatsapp/nomes-de-perfil.js';
+import { registrarIdentificadorDeWhatsapp } from '../src/adaptadores/whatsapp/endereco-de-whatsapp.js';
+import { registrarNome, nomesDoIdentificador } from '../src/nucleo/identidade.js';
+import { aprenderCorrespondencia } from '../src/nucleo/correspondencia.js';
 
 const UMA_MENSAGEM = {
   stanzaId: 'm1',
@@ -73,4 +79,161 @@ test('nome nulo vira vazio; o valor chega como a Fonte o gravou', () => {
   } finally {
     b.limpar();
   }
+});
+
+const INSTANTE = '2026-04-27T13:03:00.000Z';
+const PRECEDENCIA = { porOrigem: { whatsapp: 100 }, catalogoPreferido: null };
+
+function comIdentificadores(valores: string[], fn: (acervo: Acervo) => void): void {
+  const c = cenario();
+  try {
+    const { acervo } = c.novoInquilino('Titular');
+    for (const v of valores) {
+      const r = registrarIdentificadorDeWhatsapp(acervo, v);
+      assert.ok(r, `identificador ${v}`);
+    }
+    fn(acervo);
+  } finally {
+    c.limpar();
+  }
+}
+
+test('ensaio: classifica vazio, repete o número, desconhecido e curto, e não escreve nada', () => {
+  comIdentificadores(
+    ['5565900000001@s.whatsapp.net', '5565900000002@s.whatsapp.net', '5565900000003@s.whatsapp.net', '5565900000004@s.whatsapp.net'],
+    (acervo) => {
+      const antes = acervo.db.prepare('SELECT COUNT(*) AS n FROM atribuicoes_de_nome').get() as { n: number };
+      const c = aplicarNomesDePerfil(
+        acervo,
+        [
+          { endereco: '5565900000001@s.whatsapp.net', nome: 'Pessoa A' },
+          { endereco: '5565900000002@s.whatsapp.net', nome: '   ' },
+          { endereco: '5565900000003@s.whatsapp.net', nome: '+55 65 90000-0003' },
+          { endereco: '5565900000004@s.whatsapp.net', nome: '.' },
+          { endereco: '5565900000099@s.whatsapp.net', nome: 'Pessoa Z' },
+          { endereco: '5565900000098@bot', nome: 'Assistente' },
+        ],
+        { instante: INSTANTE, comEfeito: false, precedencia: PRECEDENCIA },
+      );
+      assert.equal(c.candidatos, 6);
+      assert.equal(c.vazios, 1);
+      assert.equal(c.repetemONumero, 1);
+      assert.equal(c.enderecosDesconhecidos, 2, 'o endereço que o Acervo não tem e o do assistente');
+      assert.equal(c.curtos, 1, 'um caractere é contado');
+      assert.equal(c.criadas, 2, 'Pessoa A e o nome de um caractere seriam criados');
+      assert.equal(c.semNomeAntes, 2);
+      const depois = acervo.db.prepare('SELECT COUNT(*) AS n FROM atribuicoes_de_nome').get() as { n: number };
+      assert.equal(depois.n, antes.n, 'ensaio não escreve');
+    },
+  );
+});
+
+test('o assistente automático é recusado pelo sufixo, mesmo se o Acervo o tiver como Identificador', () => {
+  comIdentificadores(['5565900000097@bot'], (acervo) => {
+    const c = aplicarNomesDePerfil(acervo, [{ endereco: '5565900000097@bot', nome: 'Assistente' }], {
+      instante: INSTANTE,
+      comEfeito: false,
+    });
+    assert.equal(c.enderecosDesconhecidos, 1);
+    assert.equal(c.criadas, 0);
+  });
+});
+
+test('casamento: nono dígito nas duas formas acha o Identificador que o Acervo tem, sem aprender par', () => {
+  // O Acervo guarda a forma de 13 dígitos; o backup traz a de 12.
+  comIdentificadores(['5565991110005@s.whatsapp.net'], (acervo) => {
+    const pares = () =>
+      (acervo.db.prepare('SELECT COUNT(*) AS n FROM correspondencias_de_endereco').get() as { n: number }).n;
+    const antes = pares();
+    const c = aplicarNomesDePerfil(acervo, [{ endereco: '556591110005@s.whatsapp.net', nome: 'Pessoa N' }], {
+      instante: INSTANTE,
+      comEfeito: false,
+      precedencia: PRECEDENCIA,
+    });
+    assert.equal(c.enderecosDesconhecidos, 0, 'a forma de 12 dígitos casa com a de 13 que o Acervo guarda');
+    assert.equal(c.criadas, 1);
+    assert.equal(pares(), antes, 'o ensaio não aprende par');
+  });
+});
+
+test('casamento: com o par do opaco aprendido, cada forma recebe o nome do seu endereço, sem inferir um do outro', () => {
+  comIdentificadores(['5565991110006@s.whatsapp.net', '1000000000011@lid'], (acervo) => {
+    aprenderCorrespondencia(acervo, {
+      fonte: 'whatsapp',
+      alternativo: '1000000000011@lid',
+      canonico: '5565991110006@s.whatsapp.net',
+    });
+    const c = aplicarNomesDePerfil(
+      acervo,
+      [
+        { endereco: '5565991110006@s.whatsapp.net', nome: 'Pessoa O' },
+        { endereco: '1000000000011@lid', nome: 'Pessoa O' },
+      ],
+      { instante: INSTANTE, comEfeito: false, precedencia: PRECEDENCIA },
+    );
+    assert.equal(c.criadas, 2, 'as duas formas existem como Identificador: as duas ganham');
+  });
+});
+
+test('ensaio e efeito concordam quando duas linhas do Material casam com o mesmo Identificador', () => {
+  const material = [
+    { endereco: '5565900000051@s.whatsapp.net', nome: 'Pessoa D' },
+    { endereco: '1000000000051@lid', nome: 'Pessoa D' },
+  ];
+  const montar = (): { acervo: Acervo; limpar: () => void } => {
+    const c = cenario();
+    const { acervo } = c.novoInquilino('Titular');
+    assert.ok(registrarIdentificadorDeWhatsapp(acervo, '5565900000051@s.whatsapp.net'));
+    // O opaco NÃO existe como Identificador, e tem par com o número: as duas linhas casam com o mesmo Identificador.
+    aprenderCorrespondencia(acervo, {
+      fonte: 'whatsapp',
+      alternativo: '1000000000051@lid',
+      canonico: '5565900000051@s.whatsapp.net',
+    });
+    return { acervo, limpar: () => c.limpar() };
+  };
+  const ensaio = montar();
+  const efeito = montar();
+  try {
+    const a = aplicarNomesDePerfil(ensaio.acervo, material, { instante: INSTANTE, comEfeito: false, precedencia: PRECEDENCIA });
+    const b = aplicarNomesDePerfil(efeito.acervo, material, { instante: INSTANTE, comEfeito: true, precedencia: PRECEDENCIA });
+    assert.equal(a.criadas, 1);
+    assert.equal(a.jaExistiam, 1);
+    assert.deepEqual(a, b, 'o ensaio relata exatamente o que o efeito faz');
+  } finally {
+    ensaio.limpar();
+    efeito.limpar();
+  }
+});
+
+test('número com as DUAS formas gravadas: o nome de cada forma vai ao seu Identificador', () => {
+  comIdentificadores(['5565991110061@s.whatsapp.net', '556591110061@s.whatsapp.net'], (acervo) => {
+    const c = aplicarNomesDePerfil(acervo, [{ endereco: '556591110061@s.whatsapp.net', nome: 'Pessoa F' }], {
+      instante: INSTANTE,
+      comEfeito: true,
+      precedencia: PRECEDENCIA,
+    });
+    assert.equal(c.criadas, 1);
+    const dono = acervo.db
+      .prepare(
+        "SELECT i.valor AS valor FROM atribuicoes_de_nome a JOIN identificadores i ON i.id = a.identificador_id WHERE a.nome = 'Pessoa F'",
+      )
+      .get() as { valor: string };
+    assert.equal(dono.valor, '556591110061@s.whatsapp.net', 'o endereço cru vence: não se infere uma forma da outra');
+  });
+});
+
+test('ensaio: gêmea já existente é contada como já existente, não como a criar', () => {
+  comIdentificadores(['5565900000007@s.whatsapp.net'], (acervo) => {
+    const id = (acervo.db.prepare('SELECT id FROM identificadores').get() as { id: string }).id;
+    registrarNome(acervo, { identificadorId: id, origem: 'whatsapp', nome: 'Pessoa G', autoridade: 'terceiro' });
+    const c = aplicarNomesDePerfil(acervo, [{ endereco: '5565900000007@s.whatsapp.net', nome: 'Pessoa G' }], {
+      instante: INSTANTE,
+      comEfeito: false,
+      precedencia: PRECEDENCIA,
+    });
+    assert.equal(c.jaExistiam, 1);
+    assert.equal(c.criadas, 0);
+    assert.equal(nomesDoIdentificador(acervo, id).length, 1);
+  });
 });
