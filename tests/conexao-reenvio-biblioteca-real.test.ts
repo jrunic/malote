@@ -61,6 +61,8 @@ function bibliotecaComSocketFalso(real: BibliotecaReal): { lib: unknown; configs
   let sequencia = 0;
   const lib = {
     ...(real as object),
+    // Herdada da biblioteca real, a busca da versao do cliente (#1636) sairia para a rede: a suite nao fala com o WhatsApp.
+    fetchLatestWaWebVersion: undefined,
     default: (config: ConfigDoSocket) => {
       configs.push(config);
       const ouvintes = new Map<string, ((d: unknown) => void)[]>();

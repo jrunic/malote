@@ -52,6 +52,8 @@ function biblioteca(real: BibliotecaReal, prefixo: string, aoEnviar?: (n: number
   const ouvintes = new Map<string, ((d: unknown) => void)[]>();
   const lib = {
     ...(real as object),
+    // Herdada da biblioteca real, a busca da versao do cliente (#1636) sairia para a rede: a suite nao fala com o WhatsApp.
+    fetchLatestWaWebVersion: undefined,
     default: (config: ConfigDoSocket) => {
       configs.push(config);
       return {
