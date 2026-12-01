@@ -20,6 +20,7 @@ import {
   type EventoDeReenvio,
   type GanchoDoReenvio,
 } from './reenvio.js';
+import { criarResolvedorDeVersao, type BuscaDaVersao, type ResolvedorDeVersao } from './versao-do-cliente.js';
 
 export type { EventoDeReenvio, GanchoDoReenvio } from './reenvio.js';
 
@@ -75,10 +76,17 @@ interface Biblioteca {
     auth: unknown;
     /** Anunciar a conta como disponivel a cada Conexao; o ouvinte passa sempre `false` (#1422). */
     markOnlineOnConnect: boolean;
+    /** A versao do cliente do WhatsApp Web que o login anuncia. Sem ela a biblioteca anuncia a constante embutida (#1636). */
+    version?: readonly number[];
     logger?: unknown;
     /** A pergunta da biblioteca pela mensagem original de um pedido de reenvio (#1420). So com o gancho. */
     getMessage?: (chave: ChaveDoPedidoDeReenvio | undefined) => Promise<unknown>;
   }) => Socket;
+  /**
+   * A versao VIVA do cliente do WhatsApp Web (#1636). OPCIONAL: biblioteca que nao a expoe fica com a constante embutida.
+   * Atencao ao que ela devolve quando a busca falha: a constante, com `isLatest: false` (ver `versao-do-cliente.ts`).
+   */
+  fetchLatestWaWebVersion?: BuscaDaVersao;
   /** A configuracao padrao da biblioteca; so o logger dela interessa, para contar as falhas de decifra (#1151). */
   DEFAULT_CONNECTION_CONFIG?: { logger?: unknown };
   useMultiFileAuthState: (pasta: string) => Promise<{ state: unknown; saveCreds: () => void }>;
@@ -121,6 +129,11 @@ export interface MidiaAoVivo {
 export interface OpcoesDeConexao {
   /** Pasta do vinculo do dispositivo. E CREDENCIAL: quem a tem fala pela conta. */
   pastaDoVinculo: string;
+  /**
+   * Quem decide a versao do cliente que o login anuncia (#1636). Por padrao, o resolvedor sobre a busca da propria
+   * biblioteca (uma requisicao ao WhatsApp Web na subida e a cada queda). So os testes o injetam, para nao sairem para a rede.
+   */
+  versaoDoCliente?: ResolvedorDeVersao;
   /** So digitos, com codigo do pais. Necessario apenas no primeiro pareamento. */
   numero?: string | undefined;
   aoReceber: (mensagens: MensagemRecebida[], midia: MidiaAoVivo) => void;
@@ -307,6 +320,8 @@ const ESPERA_MAXIMA = 300_000;
 export async function conectar(opcoes: OpcoesDeConexao): Promise<Conexao> {
   const carregar = opcoes.carregarBiblioteca ?? ((): Promise<unknown> => import('baileys'));
   const lib = (await carregar()) as Biblioteca;
+  const versaoDoCliente =
+    opcoes.versaoDoCliente ?? criarResolvedorDeVersao({ buscar: lib.fetchLatestWaWebVersion, registrar: opcoes.registrar });
 
   const { state, saveCreds } = await lib.useMultiFileAuthState(opcoes.pastaDoVinculo);
   const jaVinculado = existsSync(join(opcoes.pastaDoVinculo, 'creds.json'));
@@ -421,8 +436,12 @@ export async function conectar(opcoes: OpcoesDeConexao): Promise<Conexao> {
                 }
               : {}),
           });
+    // A versao viva do cliente (#1636), lida SINCRONAMENTE aqui: a busca e da subida e de cada queda, nunca de `abrir`.
+    // Sem versao viva boa o campo nem entra, e a biblioteca anuncia a constante dela, como sempre anunciou.
+    const versao = versaoDoCliente.atual();
     const sock = lib.default({
       auth: state,
+      ...(versao !== undefined ? { version: versao } : {}),
       // O ouvinte NUNCA se anuncia online (#1422). A biblioteca anuncia "disponivel" a cada Conexao quando isto esta ligado (o
       // padrao dela), e o ouvinte conecta dezenas de vezes por dia: o contato via a conta sempre online. Desligado, ela anuncia
       // "indisponivel" e envia os recibos de entrega como os de dispositivo inativo.
@@ -602,6 +621,10 @@ export async function conectar(opcoes: OpcoesDeConexao): Promise<Conexao> {
       }
 
       opcoes.registrar(`conexao caiu (${codigo ?? '—'}); religando em ${espera / 1000}s`);
+      // Renova a versao do cliente NA HORA da queda, e nao entre o timer e `abrir` (que e sincrono): a espera minima de 5 s
+      // esconde a busca, e a religacao anuncia a versao que ela trouxe. A plataforma recusa versao aposentada com 405
+      // (#1636), mas a primeira queda daquele dia foi 503: renova em toda queda, sem escolher codigo.
+      void versaoDoCliente.renovar();
       agendado = setTimeout(abrir, espera);
       espera = Math.min(espera * 2, ESPERA_MAXIMA);
     }) as (dado: never) => void);
@@ -609,7 +632,12 @@ export async function conectar(opcoes: OpcoesDeConexao): Promise<Conexao> {
 
   // Redundante de proposito com o `if (parado) return` de `abrir` (a recusa ja marcou `parado`): tirar esta
   // guarda nao muda nada observavel — mutante EQUIVALENTE, medido em 05/10/2026 —, e ela diz a intencao.
-  if (!recusadaCedo) abrir();
+  if (!recusadaCedo) {
+    // A versao viva e ESPERADA antes do primeiro socket (no maximo o prazo do resolvedor): sem ela o primeiro login anunciaria
+    // a constante da biblioteca, que a plataforma pode ter aposentado. Conta recusada nao busca nada.
+    await versaoDoCliente.renovar();
+    abrir();
+  }
 
   return {
     parar: (): void => {

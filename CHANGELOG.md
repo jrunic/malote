@@ -23,6 +23,24 @@ commit `7a96bc4` (`chore: v0.31.0`), publicado pelo merge `795f4a8` (PR #25). O 
 público começa no commit "Initial public release": as entradas anteriores são o registro fiel
 do que foi publicado antes da abertura, e as tags delas pertencem ao repositório privado de origem.
 
+## [0.55.1] — 2026-12-01
+
+Sem mudança na forma do Registro (v9) nem do Acervo (v33), e sem dependência nova.
+
+### Corrigido
+
+- **O ouvinte volta a conectar depois de a plataforma aposentar a versão do cliente que ele anunciava.** A biblioteca de
+  recepção anuncia, no login, uma versão do cliente do WhatsApp Web embutida no pacote. Em 01/12/2026 a plataforma passou a
+  recusar essa versão com o código 405 (`Connection Failure`), inclusive em vínculo já pareado: o ouvinte conectava, caía em
+  segundos e religava a cada 5 minutos, sem receber nenhuma Mensagem, com o processo e o serviço "no ar" (o sinal da
+  Conexão continuava andando, porque cada tentativa recebe frames do handshake). Medido sem conta nenhuma, na mesma rede:
+  a versão embutida recebe 405 e a versão viva recebe o QR. Agora o ouvinte consulta a versão viva do cliente na subida
+  (antes do primeiro socket) e a cada queda da Conexão, e a anuncia. Busca que falha, passa de 8 s ou devolve a versão
+  embutida (que a biblioteca devolve quando a busca falha, com `isLatest: false`) não vira versão: a última versão viva boa
+  é mantida, e sem nenhuma o socket nasce como sempre nasceu, com uma linha `[versao]` no log. Custo: uma requisição HTTPS a
+  mais por Conexão. Quem já tinha o ouvinte parado por esse 405 volta com a atualização e um reinício do ouvinte; não é
+  preciso parear de novo.
+
 ## [0.55.0] — 2026-11-28
 
 Sem mudança na forma do Registro (v9) nem do Acervo (v33), e sem dependência nova.
