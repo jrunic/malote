@@ -11,7 +11,7 @@ import {
 import { processarEstadoDeConversa } from '../adaptadores/whatsapp/estado-ao-vivo.js';
 import { processarAvisoDeGrupo } from '../adaptadores/whatsapp/metadados-de-coletiva-ao-vivo.js';
 import { processarEnvios } from '../adaptadores/whatsapp/enviar.js';
-import { carregarDecodificador, conectar } from '../adaptadores/whatsapp/conexao.js';
+import { BibliotecaSemApresentacaoError, carregarDecodificador, conectar } from '../adaptadores/whatsapp/conexao.js';
 import type { Decodificador } from '../adaptadores/whatsapp/edicao.js';
 import { lerDestinoDeMidia } from '../registro/destino-midia.js';
 import { gravarArquivoDeAnexo } from '../nucleo/arquivo-de-anexo.js';
@@ -50,7 +50,7 @@ import {
   telefoneValido,
 } from '../registro/endereco-da-conta.js';
 import { configuracaoComTelefoneEquivalente } from './telefone-da-conta.js';
-import { anotarCorrespondencia } from './vigilancia.js';
+import { anotarCorrespondencia, anotarParUtilizavel } from './vigilancia.js';
 import type { Ambiente } from './index.js';
 import { opcao, recusarBandeiras } from './bandeiras.js';
 
@@ -203,6 +203,7 @@ export function drenar(
       // da correspondencia estava viva durante a disputa.
       if (caminhoDaCorrespondencia !== undefined) {
         anotarCorrespondencia(caminhoDaCorrespondencia, r.correspondencia, agora());
+        anotarParUtilizavel(caminhoDaCorrespondencia, r.parUtilizavel, agora());
       }
       // O que a drenagem descartou tambem entra no contador: o lote so e visto aqui.
       //
@@ -787,6 +788,7 @@ export async function ouvir(argumentos: string[], ambiente: AmbienteDeEscuta): P
           // sucedido, porque so aqui o relato existe — no caminho do derrame a
           // excecao sobe antes, e aquele lote e contado quando drenar.
           anotarCorrespondencia(caminhos.correspondencia, r.correspondencia, agora());
+          anotarParUtilizavel(caminhos.correspondencia, r.parUtilizavel, agora());
           registrarDescartes(caminhos, r, agora(), escrever);
           // A escrita passou: e o sinal de que a disputa acabou.
           drenar(
@@ -892,6 +894,13 @@ export async function ouvir(argumentos: string[], ambiente: AmbienteDeEscuta): P
 
     return await fim;
   } catch (causa) {
+    if (causa instanceof BibliotecaSemApresentacaoError) {
+      // Configuracao errada da instalacao (a biblioteca): o supervisor NAO reinicia (#1641).
+      escrever(`[ouvinte] RECUSADO: ${causa.message}. O ouvinte nao sobe para nao anunciar o nome que a biblioteca escolher.`);
+      gravadorDosReenvios.parar();
+      fecharUmaVez();
+      return 2;
+    }
     escrever(`[ouvinte] nao consegui conectar: ${(causa as Error).message}`);
     gravadorDosReenvios.parar();
     fecharUmaVez();

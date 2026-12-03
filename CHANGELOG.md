@@ -23,6 +23,29 @@ commit `7a96bc4` (`chore: v0.31.0`), publicado pelo merge `795f4a8` (PR #25). O 
 público começa no commit "Initial public release": as entradas anteriores são o registro fiel
 do que foi publicado antes da abertura, e as tags delas pertencem ao repositório privado de origem.
 
+## [0.56.0] — 2026-12-03
+
+Sem mudança na forma do Registro (v9) nem do Acervo (v33), e sem dependência nova.
+
+### Adicionado
+
+- `ouvinte estado --json` traz `parUtilizavel`: por dia, quantos eventos trouxeram a outra forma do endereço na
+  direção certa (o endereço principal é opaco e a outra forma é o telefone). Fica ao lado de `correspondencia`, que
+  segue contando a presença do campo e não muda de forma. A série fica em `par-utilizavel.json`, com 30 dias.
+
+### Alterado
+
+- O ouvinte lê o par do endereço opaco pelos dois nomes do campo que a biblioteca de recepção manda
+  (`senderPn` e `participantPn` na versão em uso; `remoteJidAlt` e `participantAlt` na linha 7.x), na Mensagem
+  recebida, na agenda (`jid` e `phoneNumber`) e no estoque guardado, com regra de direção: só aprende quando o
+  endereço principal é opaco e a outra forma tem a forma inteira de telefone. A Mensagem enviada pela conta não
+  ensina, e os dois nomes presentes e diferentes não aprendem. Com a biblioteca em uso nada muda; a leitura
+  prepara a troca de biblioteca sem que o aprendizado pare em silêncio.
+- A apresentação do dispositivo (Chrome em Ubuntu) e o histórico completo desligado passam a ser fixos no socket,
+  em vez de herdados do padrão da biblioteca, que a linha 7.x muda. A biblioteca instalada que não oferece o
+  ajudante da apresentação é recusada na subida, pelo código de saída 2 (configuração errada), que o supervisor
+  não reinicia.
+
 ## [0.55.1] — 2026-12-01
 
 Sem mudança na forma do Registro (v9) nem do Acervo (v33), e sem dependência nova.

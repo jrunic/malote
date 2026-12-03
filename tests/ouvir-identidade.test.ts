@@ -1,3 +1,4 @@
+import { BROWSERS_FALSO } from './ajuda/browsers-falso.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -25,6 +26,7 @@ function biblioteca(me: { id: string; lid?: string } | undefined, aoCarregar?: (
       requestPairingCode: () => Promise.resolve('12345678'),
       user: me,
     }),
+    Browsers: BROWSERS_FALSO,
     useMultiFileAuthState: () =>
       Promise.resolve({ state: me === undefined ? {} : { creds: { me } }, saveCreds: () => undefined }),
     DisconnectReason: { loggedOut: 401, connectionClosed: 428, connectionLost: 408 },

@@ -1,3 +1,4 @@
+import { parDoContato } from './par-do-outro-lado.js';
 import type { Acervo } from '../../nucleo/acervo.js';
 import { classificarEstado, itensDeConversa, type ClasseDeEstado } from './classificar-estado.js';
 import {
@@ -151,13 +152,10 @@ function processarContatos(
   const pares: Array<{ lid: string; jid: string }> = [];
   for (const cru of itens) {
     if (cru === null || typeof cru !== 'object') continue;
-    const r = cru as Record<string, unknown>;
-    const jid = r['jid'];
-    const lid = r['lid'];
-    if (typeof jid !== 'string' || jid.length === 0) continue;
-    if (typeof lid !== 'string' || lid.length === 0) continue;
-    if (jid === lid) continue;
-    pares.push({ lid, jid });
+    // O par do contato nos dois nomes do telefone (`jid` na 6.7.24, `phoneNumber` na 7.x), com a direcao conferida (#1641).
+    const par = parDoContato(cru as Record<string, unknown>);
+    if (par === undefined) continue;
+    pares.push({ lid: par.opaco, jid: par.telefone });
   }
 
   const novos = pares.filter((p) => resolverEndereco(acervo, 'whatsapp', p.lid) === p.lid);

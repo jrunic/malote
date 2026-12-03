@@ -234,7 +234,7 @@ import {
 } from '../registro/endereco-da-conta.js';
 import { lerPastaDeEntrada } from '../registro/pasta-de-entrada.js';
 import { receberEvento, type RelatoDeRecepcao } from '../adaptadores/whatsapp/ao-vivo.js';
-import { lerCorrespondencia } from './vigilancia.js';
+import { lerCorrespondencia, lerParUtilizavel } from './vigilancia.js';
 
 /**
  * Se ha alguem escutando esta conta — pelo unit OU solto.
@@ -1148,6 +1148,8 @@ function executarComAtor(
             // Contagem crua e sem juizo: quem compara com a linha de base e
             // decide se a fonte secou e a frota. O produto conta.
             correspondencia: lerCorrespondencia(caminhosDoEstado.correspondencia),
+            // A contagem de par utilizavel (#1641): a outra forma na direcao certa, irma da crua acima; so cresce a saida.
+            parUtilizavel: lerParUtilizavel(caminhosDoEstado.correspondencia),
             // O ultimo Retrato de Estado recebido, ou `null`. E `null` NAO e
             // zero: sem este campo, "nenhuma Conversa marcada" e "o retrato
             // nao veio" viram a mesma resposta, e so na segunda e que nao se

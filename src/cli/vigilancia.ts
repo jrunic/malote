@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
-import type { ContagemDeCorrespondencia } from '../adaptadores/whatsapp/ao-vivo.js';
+import { dirname, join } from 'node:path';
+import type { ContagemDeCorrespondencia, ContagemDeParUtilizavel } from '../adaptadores/whatsapp/ao-vivo.js';
 
 /**
  * A serie de vigilancia da fonte de correspondencia de endereco — a #775.
@@ -91,6 +91,50 @@ export function anotarCorrespondencia(
     if (chave < corte) delete serie[chave];
   }
 
+  mkdirSync(dirname(caminho), { recursive: true });
+  writeFileSync(caminho, JSON.stringify(serie), 'utf8');
+}
+
+/**
+ * A serie de PAR UTILIZAVEL (#1641), irma da serie da correspondencia e no mesmo diretorio: por dia, quantos eventos
+ * trouxeram a outra forma na direcao certa. Arquivo a parte para a serie crua manter a forma e os 30 dias que ja guarda.
+ * Dia sem par utilizavel nao cria balde: a leitura trata balde ausente como zero, e o denominador (`coletivaOpaca`,
+ * `diretaOpaca`) esta na serie crua do mesmo dia. O produto conta; quem compara e alarma e a frota (ADR 20260912).
+ */
+export type SerieDeParUtilizavel = Record<string, ContagemDeParUtilizavel>;
+
+/** O arquivo irmao da serie da correspondencia: quem anota e quem le passam o caminho dela, e este o deriva. */
+export function caminhoDaSerieDeParUtilizavel(caminhoDaCorrespondencia: string): string {
+  return join(dirname(caminhoDaCorrespondencia), 'par-utilizavel.json');
+}
+
+/** A serie gravada. Arquivo ausente OU corrompido le como vazio, como a da correspondencia. */
+export function lerParUtilizavel(caminhoDaCorrespondencia: string): SerieDeParUtilizavel {
+  try {
+    const lido: unknown = JSON.parse(readFileSync(caminhoDaSerieDeParUtilizavel(caminhoDaCorrespondencia), 'utf8'));
+    if (lido === null || typeof lido !== 'object') return {};
+    return lido as SerieDeParUtilizavel;
+  } catch {
+    return {};
+  }
+}
+
+/** Soma a contagem do lote ao balde do dia, podando o que envelheceu. `agora` e parametro. */
+export function anotarParUtilizavel(
+  caminhoDaCorrespondencia: string,
+  contagem: ContagemDeParUtilizavel,
+  agora: number,
+): void {
+  if (contagem.coletiva + contagem.direta === 0) return;
+  const caminho = caminhoDaSerieDeParUtilizavel(caminhoDaCorrespondencia);
+  const serie = lerParUtilizavel(caminhoDaCorrespondencia);
+  const dia = diaDe(agora);
+  const atual = serie[dia] ?? { coletiva: 0, direta: 0 };
+  serie[dia] = { coletiva: atual.coletiva + contagem.coletiva, direta: atual.direta + contagem.direta };
+  const corte = diaDe(agora - DIAS_GUARDADOS * 86_400_000);
+  for (const chave of Object.keys(serie)) {
+    if (chave < corte) delete serie[chave];
+  }
   mkdirSync(dirname(caminho), { recursive: true });
   writeFileSync(caminho, JSON.stringify(serie), 'utf8');
 }

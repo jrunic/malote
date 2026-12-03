@@ -1,3 +1,10 @@
+import {
+  ehOpaco,
+  leituraDaColetiva,
+  leituraDaDireta,
+  presencaDoCampoDaColetiva,
+  presencaDoCampoDaDireta,
+} from './par-do-outro-lado.js';
 import type { Acervo } from '../../nucleo/acervo.js';
 import { emOperacao } from '../../nucleo/trilha.js';
 import { ehBancoOcupado } from '../../nucleo/erro-de-banco.js';
@@ -61,13 +68,19 @@ export interface ChaveRecebida {
   fromMe: boolean;
   /** Endereco do autor numa Conversa coletiva, na forma que a Fonte escolher. */
   participant?: string;
-  /** O MESMO autor na forma canonica. Presente em 364 de 370 casos. */
+  /** O MESMO autor na forma canonica. Presente em 364 de 370 casos. Nome da 6.7.24. */
   participantPn?: string;
+  /** A OUTRA forma do autor (nome da linha 7.x): telefone quando `participant` e opaco, opaca quando e telefone. */
+  participantAlt?: string;
   /**
    * O companheiro da Conversa DIRETA: o canonico de quem `remoteJid` nomeia em
    * forma opaca. Campo distinto de `participantPn`, e a #775 nomeava so aquele.
    */
   senderPn?: string;
+  /** A OUTRA forma do endereco da Conversa direta (nome da linha 7.x): so vale na direcao certa (`par-do-outro-lado.ts`). */
+  remoteJidAlt?: string;
+  /** O modo de enderecamento que a linha 7.x declara na chave (`lid` ou `pn`); so descreve, a regra decide pela forma. */
+  addressingMode?: string;
 }
 
 export interface MensagemRecebida {
@@ -266,6 +279,8 @@ export interface RelatoDeRecepcao {
    * frota. Mesma fronteira do timer da varredura e do watchdog de silencio.
    */
   correspondencia: ContagemDeCorrespondencia;
+  /** A contagem de par utilizavel do mesmo lote (#1641). */
+  parUtilizavel: ContagemDeParUtilizavel;
   /**
    * Anexos que nasceram `nunca-obtido` NESTA passada, com o INDICE da
    * Mensagem de origem no lote de entrada (`mensagens`, no parametro desta
@@ -280,6 +295,16 @@ export interface RelatoDeRecepcao {
   anexosNuncaObtidos: { indice: number; anexoId: string; tipo: string }[];
 }
 
+/**
+ * A contagem de par UTILIZAVEL (#1641), irma da contagem crua: quantos eventos trouxeram a outra forma na DIRECAO certa
+ * (principal opaco, outra forma em telefone, Mensagem recebida). A crua mede o que a Fonte entregou; esta, o que o
+ * aprendizado consegue usar. Objeto a parte para a crua manter a forma e a serie de 30 dias.
+ */
+export interface ContagemDeParUtilizavel {
+  coletiva: number;
+  direta: number;
+}
+
 export interface ContagemDeCorrespondencia {
   /** Eventos de Conversa coletiva cujo autor veio em forma opaca. */
   coletivaOpaca: number;
@@ -291,22 +316,7 @@ export interface ContagemDeCorrespondencia {
   diretaComPar: number;
 }
 
-/**
- * A forma opaca do endereco. Substring nao serve: tem de ser o sufixo.
- */
-function ehOpaco(endereco: string | undefined): boolean {
-  return endereco !== undefined && endereco.endsWith('@lid');
-}
-
 const FONTE = 'whatsapp';
-
-/**
- * O campo do companheiro so vira par na forma de telefone INTEIRA: digitos e o sufixo de telefone, sem sufixo de
- * aparelho (`<numero>:<n>@...`). A mesma regra do estoque (#1439, Plano 2). So o sufixo nao basta: o campo com aparelho
- * viraria canonico, e a Mensagem do contato iria para uma Conversa e um Identificador com o aparelho no endereco, uma
- * segunda identidade que o par venceria para sempre (medido na revisao do plano).
- */
-const TELEFONE = /^\d+@s\.whatsapp\.net$/;
 
 /**
  * Os pares da Conversa DIRETA que o lote ensina (#1439): o endereco opaco da Conversa (alternativo) e o telefone do
@@ -330,13 +340,18 @@ function paresDaConversaDireta(
   const novos: Array<{ alternativo: string; telefone: string }> = [];
   let conflitos = 0;
   for (const m of mensagens) {
-    const { remoteJid, fromMe, senderPn } = m.key;
-    // O opaco no endereco da Conversa e a direta: a coletiva tem endereco de grupo, e o autor dela segue pelo campo dele.
-    if (fromMe || !ehOpaco(remoteJid)) continue;
-    if (senderPn === undefined || !TELEFONE.test(senderPn)) continue;
+    // A leitura decide a direcao: o opaco no endereco da Conversa (a coletiva tem endereco de grupo e o autor dela segue
+    // pelo campo dele), a Mensagem recebida e a outra forma em telefone. Os dois nomes do campo divergentes sao conflito.
+    const leitura = leituraDaDireta(m.key);
+    if (leitura.estado === 'conflito') {
+      conflitos += 1;
+      continue;
+    }
+    if (leitura.estado !== 'par') continue;
+    const remoteJid = m.key.remoteJid;
     const gravado = resolverEndereco(acervo, FONTE, remoteJid);
-    if (gravado === remoteJid) novos.push({ alternativo: remoteJid, telefone: senderPn });
-    else if (!mesmoNumero(gravado, senderPn)) conflitos += 1;
+    if (gravado === remoteJid) novos.push({ alternativo: remoteJid, telefone: leitura.telefone });
+    else if (!mesmoNumero(gravado, leitura.telefone)) conflitos += 1;
   }
   return { novos, conflitos };
 }
@@ -523,6 +538,7 @@ export function receberEvento(
       diretaOpaca: 0,
       diretaComPar: 0,
     },
+    parUtilizavel: { coletiva: 0, direta: 0 },
     anexosNuncaObtidos: [],
   };
 
@@ -534,10 +550,12 @@ export function receberEvento(
   for (const m of mensagens) {
     if (ehOpaco(m.key.participant)) {
       relato.correspondencia.coletivaOpaca += 1;
-      if (m.key.participantPn !== undefined) relato.correspondencia.coletivaComPar += 1;
+      if (presencaDoCampoDaColetiva(m.key)) relato.correspondencia.coletivaComPar += 1;
+      if (leituraDaColetiva(m.key).estado === 'par') relato.parUtilizavel.coletiva += 1;
     } else if (ehOpaco(m.key.remoteJid)) {
       relato.correspondencia.diretaOpaca += 1;
-      if (m.key.senderPn !== undefined) relato.correspondencia.diretaComPar += 1;
+      if (presencaDoCampoDaDireta(m.key)) relato.correspondencia.diretaComPar += 1;
+      if (leituraDaDireta(m.key).estado === 'par') relato.parUtilizavel.direta += 1;
     }
   }
 
@@ -576,9 +594,20 @@ export function receberEvento(
   //
   //    A Conversa DIRETA (#1439) entra no MESMO envelope: o par do opaco e aprendido antes do laco que escreve, e por
   //    isso o proprio evento que traz o campo ja vai para a Conversa por telefone (o corte do criterio 7).
-  const comPar = mensagens.filter(
-    (m) => m.key.participant !== undefined && m.key.participantPn !== undefined,
-  );
+  const comPar: Array<{ alternativo: string; telefone: string }> = [];
+  for (const m of mensagens) {
+    const leitura = leituraDaColetiva(m.key);
+    if (leitura.estado === 'conflito') {
+      // Os dois nomes do campo divergentes: nao aprende; o achado entra na lista do relato (#1641).
+      relato.conflitos.push({
+        alternativo: m.key.participant as string,
+        gravado: leitura.antigo,
+        novo: leitura.novo,
+      });
+    } else if (leitura.estado === 'par') {
+      comPar.push({ alternativo: m.key.participant as string, telefone: leitura.telefone });
+    }
+  }
   const daDireta = paresDaConversaDireta(acervo, mensagens);
   relato.conflitosDaDireta += daDireta.conflitos;
   if (comPar.length > 0 || daDireta.novos.length > 0) {
@@ -590,13 +619,13 @@ export function receberEvento(
         registraEfeito: false,
       },
       () => {
-        for (const m of comPar) {
+        for (const p of comPar) {
           try {
             aprenderCorrespondencia(acervo, {
               fonte: FONTE,
-              alternativo: m.key.participant as string,
+              alternativo: p.alternativo,
               // A forma do celular ja resolvida: o par LID aponta para a canonica, nunca para a crua (cadeia).
-              canonico: resolverEnderecoDeWhatsapp(acervo, m.key.participantPn as string),
+              canonico: resolverEnderecoDeWhatsapp(acervo, p.telefone),
             });
           } catch (erro) {
             if (!(erro instanceof CorrespondenciaEmConflitoError)) throw erro;

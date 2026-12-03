@@ -76,6 +76,10 @@ interface Biblioteca {
     auth: unknown;
     /** Anunciar a conta como disponivel a cada Conexao; o ouvinte passa sempre `false` (#1422). */
     markOnlineOnConnect: boolean;
+    /** A apresentacao do dispositivo (o nome que o celular lista), pelo ajudante da PROPRIA biblioteca (#1641). */
+    browser: readonly string[];
+    /** O historico completo no pareamento: o ouvinte passa sempre `false` (decisao de 06/11/2026, #1641). */
+    syncFullHistory: boolean;
     /** A versao do cliente do WhatsApp Web que o login anuncia. Sem ela a biblioteca anuncia a constante embutida (#1636). */
     version?: readonly number[];
     logger?: unknown;
@@ -89,6 +93,8 @@ interface Biblioteca {
   fetchLatestWaWebVersion?: BuscaDaVersao;
   /** A configuracao padrao da biblioteca; so o logger dela interessa, para contar as falhas de decifra (#1151). */
   DEFAULT_CONNECTION_CONFIG?: { logger?: unknown };
+  /** O ajudante da apresentacao do dispositivo. Sem ele o ouvinte NAO sobe (`BibliotecaSemApresentacaoError`, #1641). */
+  Browsers?: { ubuntu?: (navegador: string) => readonly string[] };
   useMultiFileAuthState: (pasta: string) => Promise<{ state: unknown; saveCreds: () => void }>;
   DisconnectReason: { loggedOut: number; connectionClosed: number; connectionLost: number };
   /**
@@ -314,12 +320,29 @@ function abrirModeloDeMidia(mensagem: unknown): unknown {
   return { ...(mensagem as object), message: { imageMessage: modelo.conteudo } };
 }
 
+/**
+ * A biblioteca instalada nao oferece o ajudante da apresentacao do dispositivo (#1641). O malote fixa a apresentacao (Chrome em
+ * Ubuntu) em vez de herdar o padrao da biblioteca, que a linha 7.x mudou para macOS (o mesmo nome do sistema antigo no celular);
+ * sem o ajudante ele nao inventa o nome (o pareamento recusa nome inventado) e NAO sobe: anunciar o nome herdado em silencio
+ * e o defeito que isto fecha. `ouvir` o traduz no codigo de saida de configuracao errada, que o supervisor nao reinicia.
+ */
+export class BibliotecaSemApresentacaoError extends Error {
+  constructor() {
+    super('a biblioteca instalada nao oferece o ajudante da apresentacao do dispositivo (Browsers.ubuntu)');
+    this.name = 'BibliotecaSemApresentacaoError';
+  }
+}
+
 /** Teto da espera. Acima disso, insistir mais rapido nao ajuda e chama atencao. */
 const ESPERA_MAXIMA = 300_000;
 
 export async function conectar(opcoes: OpcoesDeConexao): Promise<Conexao> {
   const carregar = opcoes.carregarBiblioteca ?? ((): Promise<unknown> => import('baileys'));
   const lib = (await carregar()) as Biblioteca;
+  // ANTES de abrir o vinculo: recusar nao pode ter escrito nada.
+  const ajudanteDaApresentacao = lib.Browsers?.ubuntu;
+  if (typeof ajudanteDaApresentacao !== 'function') throw new BibliotecaSemApresentacaoError();
+  const apresentacao = ajudanteDaApresentacao('Chrome');
   const versaoDoCliente =
     opcoes.versaoDoCliente ?? criarResolvedorDeVersao({ buscar: lib.fetchLatestWaWebVersion, registrar: opcoes.registrar });
 
@@ -446,6 +469,9 @@ export async function conectar(opcoes: OpcoesDeConexao): Promise<Conexao> {
       // padrao dela), e o ouvinte conecta dezenas de vezes por dia: o contato via a conta sempre online. Desligado, ela anuncia
       // "indisponivel" e envia os recibos de entrega como os de dispositivo inativo.
       markOnlineOnConnect: false,
+      // A apresentacao e o historico sao FIXOS, nunca o padrao da biblioteca (#1641): a 7.0.0 os muda em silencio.
+      browser: apresentacao,
+      syncFullHistory: false,
       ...(logger !== undefined ? { logger } : {}),
       ...(getMessage !== undefined ? { getMessage } : {}),
     });

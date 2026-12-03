@@ -1,3 +1,4 @@
+import { BROWSERS_FALSO } from './ajuda/browsers-falso.js';
 // tests/conexao-sinal.test.ts
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,6 +35,7 @@ function biblioteca(variante: 'com-ws' | 'sem-ws' | 'ws-sem-on' = 'com-ws'): {
         requestPairingCode: () => Promise.resolve('12345678'),
       };
     },
+    Browsers: BROWSERS_FALSO,
     useMultiFileAuthState: () => Promise.resolve({ state: {}, saveCreds: () => undefined }),
     DisconnectReason: { loggedOut: 401, connectionClosed: 428, connectionLost: 408 },
   };

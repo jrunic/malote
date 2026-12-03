@@ -1,3 +1,4 @@
+import { BROWSERS_FALSO } from './ajuda/browsers-falso.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -16,6 +17,7 @@ function bibliotecaComEnvio(opcoes: {
       updateMediaMessage: (m: unknown) => Promise.resolve(m),
       sendMessage: opcoes.sendMessage,
     }),
+    Browsers: BROWSERS_FALSO,
     useMultiFileAuthState: () => Promise.resolve({ state: {}, saveCreds: () => undefined }),
     DisconnectReason: { loggedOut: 401, connectionClosed: 428, connectionLost: 408 },
     downloadMediaMessage: () => Promise.reject(new Error('nao usado neste teste')),

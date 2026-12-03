@@ -1,3 +1,4 @@
+import { BROWSERS_FALSO } from './ajuda/browsers-falso.js';
 // tests/decifra-ouvinte.test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,6 +38,7 @@ function biblioteca() {
         sendMessage: () => Promise.resolve(undefined),
       };
     },
+    Browsers: BROWSERS_FALSO,
     useMultiFileAuthState: () => Promise.resolve({ state: { creds: 'sintetico' }, saveCreds: () => undefined }),
     DisconnectReason: { loggedOut: 401, connectionClosed: 428, connectionLost: 408 },
     DEFAULT_CONNECTION_CONFIG: { logger: silencioso },

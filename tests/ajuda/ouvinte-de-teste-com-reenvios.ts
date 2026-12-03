@@ -1,3 +1,4 @@
+import { BROWSERS_FALSO } from './browsers-falso.js';
 import { EventEmitter } from 'node:events';
 import { ouvir } from '../../src/cli/ouvir.js';
 import { encerrar } from '../../src/cli/encerrar.js';
@@ -41,6 +42,7 @@ const biblioteca = {
       requestPairingCode: () => Promise.resolve('12345678'),
     };
   },
+  Browsers: BROWSERS_FALSO,
   useMultiFileAuthState: () => Promise.resolve({ state: {}, saveCreds: () => undefined }),
   DisconnectReason: { loggedOut: 401, connectionClosed: 428, connectionLost: 408 },
 };
