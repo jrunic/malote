@@ -412,3 +412,53 @@ test('sem Conversa opaca, o ensaio e o efeito sao vazios', () => {
     c.limpar();
   }
 });
+
+// #1641: o Conteudo Bruto guardado nos DOIS nomes do campo. O formato antigo (`senderPn`, 6.7.24) e o novo (`remoteJidAlt`, 7.x)
+// dao o MESMO relatorio, e a outra forma OPACA (que so existe no nome novo) nao conta como telefone.
+test('o estoque le o Conteudo Bruto nos dois nomes: o relatorio e o mesmo, e a outra forma opaca nao vira telefone', () => {
+  const OP = '100000000000041@lid';
+  const OP_ALT_OPACA = '100000000000042@lid';
+  const OUTRO_OPACO = '100000000000043@lid';
+  const TEL = '556599991111@s.whatsapp.net';
+  const relatorioDe = (formato: 'antigo' | 'novo', comAltOpaca: boolean) => {
+    const c = cenario();
+    try {
+      const acervo = c.novoInquilino('Teste').acervo;
+      let n = 0;
+      const recebida = (opaco: string, campo: Record<string, string>): void => {
+        n += 1;
+        const conversa = registrarConversa(acervo, { fonte: 'whatsapp', idExterno: opaco, coletiva: false, configuracao: CFG_WHATSAPP });
+        registrarMensagem(acervo, {
+          origemDaChegada: 'ao-vivo',
+          direcao: 'recebida',
+          conversaId: conversa,
+          fonte: 'whatsapp',
+          idExterno: `n${n}`,
+          autorId: registrarIdentificador(acervo, { fonte: 'whatsapp', valor: opaco }).id,
+          ocorridaEm: AGORA - 100,
+          agora: AGORA,
+          bruto: JSON.stringify({
+            key: { remoteJid: opaco, fromMe: false, id: `K${n}`, ...campo },
+            messageTimestamp: 1_789_000_000,
+            message: { conversation: 'texto sintetico' },
+          }),
+        });
+      };
+      recebida(OP, formato === 'antigo' ? { senderPn: TEL } : { remoteJidAlt: TEL });
+      if (comAltOpaca) recebida(OP_ALT_OPACA, { remoteJidAlt: OUTRO_OPACO });
+      return aprenderParesDaConversaDireta(acervo, { comEfeito: false });
+    } finally {
+      c.limpar();
+    }
+  };
+
+  const antigo = relatorioDe('antigo', false);
+  const novo = relatorioDe('novo', false);
+  assert.deepEqual(novo, antigo, 'o mesmo conjunto de Mensagens, nos dois formatos, dá o mesmo relatório');
+  assert.equal(novo.paresDoOpacoACriar, 1);
+
+  const comAlt = relatorioDe('novo', true);
+  assert.equal(comAlt.paresDoOpacoACriar, 1, 'a outra forma opaca nao cria par');
+  assert.equal(comAlt.enderecosComTelefone, 1, 'so o endereco com a outra forma em telefone conta');
+  assert.equal(comAlt.recebidasSemOCampo, 1, 'a outra forma opaca e tratada como sem campo');
+});

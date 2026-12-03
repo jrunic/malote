@@ -1,3 +1,4 @@
+import { chaveDoBruto, leituraDaDireta } from './par-do-outro-lado.js';
 import type { Acervo } from '../../nucleo/acervo.js';
 import { aprenderCorrespondencia, enderecoEhCanonico, resolverEndereco } from '../../nucleo/correspondencia.js';
 import {
@@ -12,7 +13,6 @@ const FONTE = 'whatsapp' as const;
 /** A forma opaca do endereco: vocabulario do Adaptador, passado ao nucleo como sufixo. */
 const SUFIXO_OPACO = '@lid';
 /** O telefone do companheiro so vale nesta forma: digitos e o sufixo do usuario, sem sufixo de dispositivo. */
-const TELEFONE = /^\d+@s\.whatsapp\.net$/;
 const PAGINA = 200;
 const LOTE_PADRAO = 500;
 
@@ -306,16 +306,10 @@ function aprenderUm(
 
 /** O telefone do companheiro no cru de uma Mensagem recebida, ou `undefined` (sem o campo, cru de importacao, cru ilegivel). */
 function telefoneDoCru(bruto: string | null): string | undefined {
-  if (bruto === null) return undefined;
-  let cru: unknown;
-  try {
-    cru = JSON.parse(bruto);
-  } catch {
-    return undefined;
-  }
-  const chave = (cru as { key?: { senderPn?: unknown } } | null)?.key;
-  const telefone = chave?.senderPn;
-  return typeof telefone === 'string' && TELEFONE.test(telefone) ? telefone : undefined;
+  const chave = chaveDoBruto(bruto);
+  if (chave === undefined) return undefined;
+  const leitura = leituraDaDireta(chave);
+  return leitura.estado === 'par' ? leitura.telefone : undefined;
 }
 
 /** O numero de um telefone, DEPOIS do resolvedor: o par que ja existe e seguido, e as formas com e sem o 9 sao o mesmo. */
