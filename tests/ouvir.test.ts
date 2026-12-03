@@ -1,3 +1,4 @@
+import { BROWSERS_FALSO } from './ajuda/browsers-falso.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -37,6 +38,7 @@ function bibliotecaQueDesloga(): { disparar: () => void } {
       ev: { on: (fluxo: string, f: (dado: unknown) => void) => ouvintes.set(fluxo, f) },
       requestPairingCode: () => Promise.resolve('12345678'),
     }),
+    Browsers: BROWSERS_FALSO,
     useMultiFileAuthState: () => Promise.resolve({ state: {}, saveCreds: () => undefined }),
     DisconnectReason: { loggedOut: 401 },
     // O disparo acontece no proximo tique, depois de `conectar` ter assinado.
@@ -287,6 +289,7 @@ function bibliotecaQueEntrega(mensagem: unknown): { disparar: () => void } {
       ev: { on: (fluxo: string, f: (dado: unknown) => void) => ouvintes.set(fluxo, f) },
       requestPairingCode: () => Promise.resolve('12345678'),
     }),
+    Browsers: BROWSERS_FALSO,
     useMultiFileAuthState: () => Promise.resolve({ state: {}, saveCreds: () => undefined }),
     DisconnectReason: { loggedOut: 401 },
     disparar: (): void => {
@@ -482,6 +485,7 @@ function bibliotecaQueEntregaEmDuas(
       ev: { on: (fluxo: string, f: (dado: unknown) => void) => ouvintes.set(fluxo, f) },
       requestPairingCode: () => Promise.resolve('12345678'),
     }),
+    Browsers: BROWSERS_FALSO,
     useMultiFileAuthState: () => Promise.resolve({ state: {}, saveCreds: () => undefined }),
     DisconnectReason: { loggedOut: 401 },
     disparar: (): void => {
@@ -587,6 +591,7 @@ test('ouvir anota favoritosSemMensagem quando a Mensagem nao existe', async () =
         },
         requestPairingCode: () => Promise.resolve('12345678'),
       }),
+      Browsers: BROWSERS_FALSO,
       useMultiFileAuthState: () => Promise.resolve({ state: {}, saveCreds: () => undefined }),
       DisconnectReason: { loggedOut: 401 },
     };
@@ -639,6 +644,7 @@ function bibliotecaQueEntregaMidia(opcoes: {
       requestPairingCode: () => Promise.resolve('12345678'),
       updateMediaMessage: (m: unknown) => Promise.resolve(m),
     }),
+    Browsers: BROWSERS_FALSO,
     useMultiFileAuthState: () => Promise.resolve({ state: {}, saveCreds: () => undefined }),
     DisconnectReason: { loggedOut: 401 },
     downloadMediaMessage: () => opcoes.baixar(),
@@ -826,6 +832,7 @@ function bibliotecaAbertaComEnvio(opcoes: {
       requestPairingCode: () => Promise.resolve('12345678'),
       sendMessage: opcoes.sendMessage,
     }),
+    Browsers: BROWSERS_FALSO,
     useMultiFileAuthState: () => Promise.resolve({ state: {}, saveCreds: () => undefined }),
     DisconnectReason: { loggedOut: 401, connectionClosed: 428, connectionLost: 408 },
   };
@@ -1015,6 +1022,7 @@ test('midia originada pelo proprio Envio usa o staging: downloadMediaMessage NUN
           return { key: { id: 'IMG_ECO_1' } };
         },
       }),
+      Browsers: BROWSERS_FALSO,
       useMultiFileAuthState: () => Promise.resolve({ state: {}, saveCreds: () => undefined }),
       DisconnectReason: { loggedOut: 401, connectionClosed: 428, connectionLost: 408 },
       downloadMediaMessage: () => {

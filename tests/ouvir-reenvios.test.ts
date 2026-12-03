@@ -1,3 +1,4 @@
+import { BROWSERS_FALSO } from './ajuda/browsers-falso.js';
 // tests/ouvir-reenvios.test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -35,6 +36,7 @@ function biblioteca(pedidos: number, opcoesDoSocket: Array<Record<string, unknow
         requestPairingCode: () => Promise.resolve('12345678'),
       };
     },
+    Browsers: BROWSERS_FALSO,
     useMultiFileAuthState: () => Promise.resolve({ state: {}, saveCreds: () => undefined }),
     DisconnectReason: { loggedOut: 401, connectionClosed: 428, connectionLost: 408 },
     disparar: (): void => {

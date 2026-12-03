@@ -1,3 +1,4 @@
+import { BROWSERS_FALSO } from './ajuda/browsers-falso.js';
 // tests/ouvir-sinal.test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,6 +33,7 @@ function biblioteca(frames: number, mensagens: unknown[] = []): { lib: unknown }
       ws,
       requestPairingCode: () => Promise.resolve('12345678'),
     }),
+    Browsers: BROWSERS_FALSO,
     useMultiFileAuthState: () => Promise.resolve({ state: {}, saveCreds: () => undefined }),
     DisconnectReason: { loggedOut: 401, connectionClosed: 428, connectionLost: 408 },
     disparar: (): void => {

@@ -1,3 +1,4 @@
+import { BROWSERS_FALSO } from './ajuda/browsers-falso.js';
 // tests/conexao-pendentes.test.ts
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
@@ -71,6 +72,7 @@ function biblioteca(
       };
     },
     ...(variante === 'sem-config' ? {} : { DEFAULT_CONNECTION_CONFIG: { logger: loggerOriginal } }),
+    Browsers: BROWSERS_FALSO,
     useMultiFileAuthState: () =>
       Promise.resolve({ state: { creds: 'sintetico' }, saveCreds: () => undefined }),
     DisconnectReason: { loggedOut: 401, connectionClosed: 428, connectionLost: 408 },
@@ -105,7 +107,7 @@ test('SEM o gancho o socket nasce como sempre: so `auth` e a presenca desligada,
       carregarBiblioteca: () => Promise.resolve(lib),
       aoReceber: () => undefined,
     });
-    assert.deepEqual(Object.keys(sockets[0]!.config), ['auth', 'markOnlineOnConnect'], 'a configuracao so ganhou a presenca desligada (#1422)');
+    assert.deepEqual(Object.keys(sockets[0]!.config), ['auth', 'markOnlineOnConnect', 'browser', 'syncFullHistory'], 'a configuracao so ganhou a presenca desligada (#1422)');
     assert.equal(sockets[0]!.ws.eventNames().length, 0);
     conexao.parar();
   }));
@@ -144,7 +146,7 @@ test('sem logger para embrulhar o socket nasce so com `auth` e a presenca deslig
       aoReceber: () => undefined,
       aoPendentes: (e) => eventos.push(e),
     });
-    assert.deepEqual(Object.keys(sockets[0]!.config), ['auth', 'markOnlineOnConnect']);
+    assert.deepEqual(Object.keys(sockets[0]!.config), ['auth', 'markOnlineOnConnect', 'browser', 'syncFullHistory']);
     conexao.parar();
     assert.equal(eventos.at(-1)?.estado.falhasDeDecifra, null);
   }));
@@ -367,7 +369,7 @@ test('so os Pendentes: o socket ganha o logger e NAO ganha a resposta ao pedido 
       aoReceber: () => undefined,
       aoPendentes: () => undefined,
     });
-    assert.deepEqual(Object.keys(sockets[0]!.config), ['auth', 'markOnlineOnConnect', 'logger']);
+    assert.deepEqual(Object.keys(sockets[0]!.config), ['auth', 'markOnlineOnConnect', 'browser', 'syncFullHistory', 'logger']);
     conexao.parar();
   }));
 
@@ -382,7 +384,7 @@ test('COM o gancho do pedido de reenvio o socket ganha o logger embrulhado e a r
       aoReceber: () => undefined,
       aoPedidoDeReenvio: GANCHO_INERTE,
     });
-    assert.deepEqual(Object.keys(sockets[0]!.config), ['auth', 'markOnlineOnConnect', 'logger', 'getMessage']);
+    assert.deepEqual(Object.keys(sockets[0]!.config), ['auth', 'markOnlineOnConnect', 'browser', 'syncFullHistory', 'logger', 'getMessage']);
     assert.equal(typeof sockets[0]!.config.getMessage, 'function');
     assert.equal(sockets[0]!.ws.eventNames().length, 0, 'sem o gancho dos Pendentes, o transporte nao e assinado');
     conexao.parar();
@@ -399,7 +401,7 @@ test('so o gancho do pedido de reenvio e nenhum logger para embrulhar: `auth` e 
       aoReceber: () => undefined,
       aoPedidoDeReenvio: GANCHO_INERTE,
     });
-    assert.deepEqual(Object.keys(sockets[0]!.config), ['auth', 'markOnlineOnConnect', 'getMessage']);
+    assert.deepEqual(Object.keys(sockets[0]!.config), ['auth', 'markOnlineOnConnect', 'browser', 'syncFullHistory', 'getMessage']);
     conexao.parar();
   }));
 

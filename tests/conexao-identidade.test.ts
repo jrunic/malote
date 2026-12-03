@@ -1,3 +1,4 @@
+import { BROWSERS_FALSO } from './ajuda/browsers-falso.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -20,6 +21,7 @@ function biblioteca(opcoes: { meSalvo?: IdentidadeBrutaDoVinculo; user?: Identid
         user: opcoes.user,
       };
     },
+    Browsers: BROWSERS_FALSO,
     useMultiFileAuthState: () =>
       Promise.resolve({
         state: opcoes.meSalvo === undefined ? {} : { creds: { me: opcoes.meSalvo } },

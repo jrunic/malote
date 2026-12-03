@@ -11,7 +11,7 @@ import {
 import { processarEstadoDeConversa } from '../adaptadores/whatsapp/estado-ao-vivo.js';
 import { processarAvisoDeGrupo } from '../adaptadores/whatsapp/metadados-de-coletiva-ao-vivo.js';
 import { processarEnvios } from '../adaptadores/whatsapp/enviar.js';
-import { carregarDecodificador, conectar } from '../adaptadores/whatsapp/conexao.js';
+import { BibliotecaSemApresentacaoError, carregarDecodificador, conectar } from '../adaptadores/whatsapp/conexao.js';
 import type { Decodificador } from '../adaptadores/whatsapp/edicao.js';
 import { lerDestinoDeMidia } from '../registro/destino-midia.js';
 import { gravarArquivoDeAnexo } from '../nucleo/arquivo-de-anexo.js';
@@ -894,6 +894,13 @@ export async function ouvir(argumentos: string[], ambiente: AmbienteDeEscuta): P
 
     return await fim;
   } catch (causa) {
+    if (causa instanceof BibliotecaSemApresentacaoError) {
+      // Configuracao errada da instalacao (a biblioteca): o supervisor NAO reinicia (#1641).
+      escrever(`[ouvinte] RECUSADO: ${causa.message}. O ouvinte nao sobe para nao anunciar o nome que a biblioteca escolher.`);
+      gravadorDosReenvios.parar();
+      fecharUmaVez();
+      return 2;
+    }
     escrever(`[ouvinte] nao consegui conectar: ${(causa as Error).message}`);
     gravadorDosReenvios.parar();
     fecharUmaVez();

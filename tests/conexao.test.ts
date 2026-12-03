@@ -1,3 +1,4 @@
+import { BROWSERS_FALSO } from './ajuda/browsers-falso.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -29,6 +30,7 @@ function bibliotecaComDownload(
       requestPairingCode: () => Promise.resolve('12345678'),
       updateMediaMessage: (m: unknown) => Promise.resolve(m),
     }),
+    Browsers: BROWSERS_FALSO,
     useMultiFileAuthState: () => Promise.resolve({ state: {}, saveCreds: () => undefined }),
     DisconnectReason: { loggedOut: 401 },
     downloadMediaMessage: (mensagem: unknown) => {

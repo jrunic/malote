@@ -1,3 +1,4 @@
+import { BROWSERS_FALSO } from './ajuda/browsers-falso.js';
 // tests/conexao-reenvio.test.ts
 import { test, mock } from 'node:test';
 import v8 from 'node:v8';
@@ -63,6 +64,7 @@ function biblioteca(montar: (conteudo: unknown, id: string) => unknown = (c) => 
     },
     DEFAULT_CONNECTION_CONFIG: { logger },
     proto: { Message: { fromObject: (o: unknown) => ({ reconstituida: o }) } },
+    Browsers: BROWSERS_FALSO,
     useMultiFileAuthState: () => Promise.resolve({ state: { creds: 'sintetico' }, saveCreds: () => undefined }),
     DisconnectReason: { loggedOut: 401, connectionClosed: 428, connectionLost: 408 },
   };
@@ -202,7 +204,7 @@ test('SEM o gancho: enviar devolve o keyId de sempre, e o socket so ganha a pres
     const { sockets, lib } = biblioteca();
     const conexao = await conectar(opcoesBase(pasta, lib));
     assert.deepEqual(await conexao.enviar(CONTATO, { text: 'x' }), { keyId: '3EB0SINTETICO1' });
-    assert.deepEqual(Object.keys(sockets[0]!.config), ['auth', 'markOnlineOnConnect']);
+    assert.deepEqual(Object.keys(sockets[0]!.config), ['auth', 'markOnlineOnConnect', 'browser', 'syncFullHistory']);
     conexao.parar();
   }));
 

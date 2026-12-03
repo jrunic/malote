@@ -1,3 +1,4 @@
+import { BROWSERS_FALSO } from './ajuda/browsers-falso.js';
 // tests/conexao-reenvio-biblioteca-real.test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -86,6 +87,7 @@ function bibliotecaComSocketFalso(real: BibliotecaReal): { lib: unknown; configs
         },
       };
     },
+    Browsers: BROWSERS_FALSO,
     useMultiFileAuthState: () => Promise.resolve({ state: { creds: 'sintetico' }, saveCreds: () => undefined }),
     DisconnectReason: { loggedOut: 401, connectionClosed: 428, connectionLost: 408 },
     DEFAULT_CONNECTION_CONFIG: { logger: silencioso },

@@ -1,3 +1,4 @@
+import { BROWSERS_FALSO } from './ajuda/browsers-falso.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { conectar } from '../src/adaptadores/whatsapp/conexao.js';
@@ -24,6 +25,7 @@ function bibliotecaEspelho(): {
       },
       requestPairingCode: () => Promise.resolve('12345678'),
     }),
+    Browsers: BROWSERS_FALSO,
     useMultiFileAuthState: () => Promise.resolve({ state: {}, saveCreds: () => undefined }),
     DisconnectReason: { loggedOut: 401 },
   };

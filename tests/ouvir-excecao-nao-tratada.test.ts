@@ -1,3 +1,4 @@
+import { BROWSERS_FALSO } from './ajuda/browsers-falso.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -101,6 +102,7 @@ test('os tratadores NAO sobram no processo depois que o ouvir termina', async ()
         ev: { on: (f: string, fn: (d: unknown) => void) => ouvintes.set(f, fn) },
         requestPairingCode: () => Promise.resolve('12345678'),
       }),
+      Browsers: BROWSERS_FALSO,
       useMultiFileAuthState: () => Promise.resolve({ state: {}, saveCreds: () => undefined }),
       DisconnectReason: { loggedOut: 401, connectionClosed: 428, connectionLost: 408 },
     };
@@ -126,4 +128,27 @@ test('os tratadores NAO sobram no processo depois que o ouvir termina', async ()
     [process.listenerCount('unhandledRejection'), process.listenerCount('uncaughtException')],
     antes,
   );
+});
+
+test('biblioteca sem o ajudante da apresentacao: o ouvinte recusa e sai por 2 (configuracao errada, o supervisor nao reinicia) (#1641)', { timeout: 20_000 }, async () => {
+  const c = cenario();
+  try {
+    // SEM_AJUDANTE: de proposito, esta biblioteca falsa NAO oferece `Browsers` (o codemod dos fakes a pula).
+    const biblioteca = {
+      default: () => ({ ev: { on: () => undefined } }),
+      useMultiFileAuthState: () => Promise.resolve({ state: {}, saveCreds: () => undefined }),
+      DisconnectReason: { loggedOut: 401, connectionClosed: 428, connectionLost: 408 },
+    };
+    const linhas: string[] = [];
+    const codigo = await ouvir(['ouvir', '--inquilino', c.inquilino, '--conta', 'conta', '--configuracao', 'teste'], {
+      dados: c.raiz,
+      estado: c.raiz,
+      escrever: (l: string) => linhas.push(l),
+      carregarBiblioteca: () => Promise.resolve(biblioteca),
+    });
+    assert.equal(codigo, 2);
+    assert.ok(linhas.some((l) => /RECUSADO.*apresentacao do dispositivo/.test(l)), 'a linha diz o que faltou');
+  } finally {
+    c.limpar();
+  }
 });
