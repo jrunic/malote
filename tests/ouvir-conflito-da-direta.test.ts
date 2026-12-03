@@ -9,6 +9,8 @@ import { resolverConfiguracao } from '../src/registro/configuracao-adaptador.js'
 import { abrirAcervo, abrirAcervoSomenteLeitura } from '../src/nucleo/acervo.js';
 import { caminhosDaConta, drenar, ouvir } from '../src/cli/ouvir.js';
 import { derramar } from '../src/cli/derrame.js';
+import { lerParUtilizavel } from '../src/cli/vigilancia.js';
+import { dirname } from 'node:path';
 
 /**
  * O conflito do par da Conversa direta (#1439, criterio 3) vira UMA linha no registro do ouvinte, so com a contagem: sem
@@ -56,7 +58,9 @@ function bibliotecaQueEntrega(mensagens: unknown[]): { disparar: () => void } {
   } as unknown as { disparar: () => void };
 }
 
-async function ouvirUmLote(mensagens: (agora: number) => unknown[]): Promise<{ saida: string; contar: (sql: string) => number }> {
+async function ouvirUmLote(
+  mensagens: (agora: number) => unknown[],
+): Promise<{ saida: string; contar: (sql: string) => number; parUtilizavel: ReturnType<typeof lerParUtilizavel> }> {
   const { raiz, limpar } = instalacaoTemporaria();
   try {
     const registro = abrirRegistro(raiz);
@@ -89,7 +93,7 @@ async function ouvirUmLote(mensagens: (agora: number) => unknown[]): Promise<{ s
     } finally {
       acervo.fechar();
     }
-    return { saida: linhas.join('\n'), contar: (sql) => contagens[sql] ?? -1 };
+    return { saida: linhas.join('\n'), contar: (sql) => contagens[sql] ?? -1, parUtilizavel: lerParUtilizavel(caminhos.correspondencia) };
   } finally {
     limpar();
   }
@@ -127,6 +131,28 @@ test('a drenagem do derrame tambem escreve a linha do conflito da direta', async
     const saida = ditas.join('\n');
     assert.equal(ditas.filter((l) => l === LINHA).length, 1, `saida: ${saida}`);
     semDadoDeConversa(saida);
+  } finally {
+    c.limpar();
+  }
+});
+
+/** A ligacao do `ouvir` com a serie de par utilizavel (#1641): sem as duas chamadas, o defeito so apareceria no campo. */
+test('o ouvinte anota a serie de par utilizavel da recepcao ao vivo (os dois eventos do lote tem telefone utilizavel)', async () => {
+  const { parUtilizavel } = await ouvirUmLote(loteEmConflito);
+  const dias = Object.values(parUtilizavel);
+  assert.equal(dias.length, 1, 'um balde, o do dia');
+  assert.deepEqual(dias[0], { coletiva: 0, direta: 2 });
+});
+
+test('a drenagem do derrame tambem anota a serie de par utilizavel', async () => {
+  const c = await paraDrenar();
+  try {
+    const correspondencia = join(dirname(c.caminho), 'correspondencia.json');
+    derramar(c.caminho, loteEmConflito(Date.now()));
+    drenar(c.acervo, c.caminho, c.cfg, () => Date.now(), () => undefined, correspondencia);
+    const dias = Object.values(lerParUtilizavel(correspondencia));
+    assert.equal(dias.length, 1);
+    assert.deepEqual(dias[0], { coletiva: 0, direta: 2 });
   } finally {
     c.limpar();
   }
