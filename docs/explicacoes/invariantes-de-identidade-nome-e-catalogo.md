@@ -91,6 +91,7 @@ Regras e decisões do repo **com o motivo e a medição que as sustentam**, movi
   critério próprio. Os números com as duas formas gravadas ficam sem par e o ensaio os lista com as Mensagens de cada forma; a
   Conversa direta que o aprendizado não une (uma por forma, da mesma Configuração) também é listada. O caso legado (o
   canônico do par LID é a forma não gravada) é o único em que a retroativa acha o que reapontar logo depois do estoque.
+- **A outra forma que a Fonte declara não é "o telefone": é a OUTRA forma, e quem decide é a direção, não o nome do campo (#1641).** A biblioteca em uso chama o campo de `senderPn` e `participantPn` e só o preenche com o telefone; a linha 7.x o chama de `remoteJidAlt` e `participantAlt` e o preenche com a outra forma, que pode ser opaca. O par só se aprende quando o endereço principal (o da Conversa direta, o do autor, o contato da agenda) é opaco e a outra forma tem a forma INTEIRA de telefone (sem sufixo de aparelho); a Mensagem enviada pela conta nunca ensina (na 7.x o campo pode ser o telefone da própria conta); os dois nomes presentes e diferentes não aprendem. A leitura é um ponto único, usado pela recepção, pela agenda e pelo estoque.
 - **O par da forma opaca na Conversa direta vem do campo que a plataforma manda com a Mensagem RECEBIDA (#1439).** Na
   Conversa coletiva o par se aprende do autor (o campo irmão, desde a primeira passada da recepção); na direta, do campo do
   companheiro, que a biblioteca em uso preenche em toda mensagem decodificada. Por isso a regra exige que a Mensagem não seja

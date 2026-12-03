@@ -19,6 +19,8 @@ Aprovado — 2026-11-08. Não muda a forma do Acervo nem a do Registro e não ac
 
 **Refinada em 2026-11-09** por [`20261109-uniao-da-conversa-partida.md`](20261109-uniao-da-conversa-partida.md): a decisão 4 e a alternativa "Unir as Conversas no mesmo ato". O resto vale como está.
 
+**Refinada em 2026-12-02 (#1641):** a linha 7.x da biblioteca traz o campo com outro nome (`remoteJidAlt` na Conversa direta e `participantAlt` no autor da coletiva) e com outra semântica: ele é a **outra forma** do endereço, que é o telefone quando o endereço principal é opaco e é opaca quando o principal é o telefone; o telefone do contato da agenda passa a vir em `phoneNumber`, e não mais em `jid`. O malote lê os dois nomes por um ponto único, só aprende na direção certa (o principal é opaco e a outra forma tem a forma inteira de telefone), não ensina a partir da Mensagem enviada e não aprende quando os dois nomes chegam e divergem. A decisão cobre a chave da Mensagem, a agenda e o estoque guardado. O restante vale como está.
+
 ## Contexto
 
 O WhatsApp entrega o outro lado de uma Conversa direta ora pelo endereço do número, ora por um endereço opaco. Quando é o opaco, o aplicativo mostra o número, mas o malote não o sabia: `identificar` devolvia o endereço opaco sem número, e `mensagens --remetente` com o número não achava nada. Na Conversa coletiva o par já se aprendia pelo campo que a plataforma manda com o autor.
@@ -52,7 +54,7 @@ Medido em novembro de 2026, só leitura, nos Acervos de uma instalação real:
 
 - **Unir as Conversas no mesmo ato.** Mover Mensagens entre Conversas mexe em unicidade, Participações e Anexos; fica para decisão própria. **Decidido em 2026-11-09:** não no ato da recepção, e sim por Operação de estoque à parte, com ensaio, `desfazer` e o ouvinte no ar (ADR `20261109-uniao-da-conversa-partida.md`).
 - **Aprender também da Mensagem enviada.** O campo nunca veio nela; aceitá-lo deixaria o número da própria conta apontar o outro lado para o Titular.
-- **Esperar a linha 7.x da biblioteca**, que traz o campo alternativo por mensagem. Fora desta decisão (atualização de dependência com ADR própria).
+- **Esperar a linha 7.x da biblioteca**, que traz o campo alternativo por mensagem. Fora desta decisão (atualização de dependência com ADR própria); a leitura pelos dois nomes, desde a refinação de 2026-12-02, é o que prepara essa troca.
 - **Não fazer nada.** O outro lado continua achado só pelo endereço opaco, que ninguém digita.
 
 ## Como reverter
