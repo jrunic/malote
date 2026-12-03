@@ -19,7 +19,7 @@ Aprovado — 2026-11-08. Não muda a forma do Acervo nem a do Registro e não ac
 
 **Refinada em 2026-11-09** por [`20261109-uniao-da-conversa-partida.md`](20261109-uniao-da-conversa-partida.md): a decisão 4 e a alternativa "Unir as Conversas no mesmo ato". O resto vale como está.
 
-**Refinada em 2026-12-02 (#1641):** a linha 7.x da biblioteca traz o campo com outro nome (`remoteJidAlt` na Conversa direta e `participantAlt` no autor da coletiva) e com outra semântica: ele é a **outra forma** do endereço, que é o telefone quando o endereço principal é opaco e é opaca quando o principal é o telefone; o telefone do contato da agenda passa a vir em `phoneNumber`, e não mais em `jid`. O malote lê os dois nomes por um ponto único, só aprende na direção certa (o principal é opaco e a outra forma tem a forma inteira de telefone), não ensina a partir da Mensagem enviada e não aprende quando os dois nomes chegam e divergem. A decisão cobre a chave da Mensagem, a agenda e o estoque guardado. O restante vale como está.
+**Refinada em 2026-12-02 (#1641):** a linha 7.x da biblioteca traz o campo com outro nome (`remoteJidAlt` na Conversa direta e `participantAlt` no autor da coletiva) e com outra semântica: ele é a **outra forma** do endereço, que é o telefone quando o endereço principal é opaco e é opaca quando o principal é o telefone; o telefone da entrada da agenda passa a vir em `phoneNumber`, e não mais em `jid`. O malote lê os dois nomes por um ponto único, só aprende na direção certa (o principal é opaco e a outra forma tem a forma inteira de telefone), não ensina a partir da Mensagem enviada e não aprende quando os dois nomes chegam e divergem. A decisão cobre a chave da Mensagem, a agenda e o estoque guardado. O restante vale como está.
 
 ## Contexto
 
